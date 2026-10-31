@@ -62,18 +62,38 @@ public abstract class Flag
     
     public static Dictionary<string, Type> FlagInfos = [];
 
+    // Flags are re-registered every round; keep other plugins' flags instead of dropping them.
+    private static readonly List<Assembly> ExternalFlagAssemblies = [];
+
     public static void RegisterFlags(Assembly? ass = null)
     {
         ass ??= Assembly.GetExecutingAssembly();
         FlagInfos = GetRegisteredFlags(ass);
+        foreach (var external in ExternalFlagAssemblies)
+        {
+            AddFlags(GetRegisteredFlags(external));
+        }
     }
 
     // ReSharper disable once UnusedMember.Global
     public static void RegisterFlagsAsExternalPlugin()
     {
-        Logger.Info($"Registering flags from '{Assembly.GetCallingAssembly().GetName().Name}' plugin.");
-        var flags = GetRegisteredFlags(Assembly.GetCallingAssembly());
-        FlagInfos = FlagInfos.Concat(flags).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+        var assembly = Assembly.GetCallingAssembly();
+        Logger.Info($"Registering flags from '{assembly.GetName().Name}' plugin.");
+        if (!ExternalFlagAssemblies.Contains(assembly))
+        {
+            ExternalFlagAssemblies.Add(assembly);
+        }
+
+        AddFlags(GetRegisteredFlags(assembly));
+    }
+
+    private static void AddFlags(Dictionary<string, Type> flags)
+    {
+        foreach (var flag in flags)
+        {
+            FlagInfos[flag.Key] = flag.Value;
+        }
     }
 
     private static Dictionary<string, Type> GetRegisteredFlags(Assembly? ass = null)

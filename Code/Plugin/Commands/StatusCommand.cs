@@ -14,6 +14,11 @@ public class StatusCommand : ICommand, IUsePermissions
 
     public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
     {
+        if (MainPlugin.RejectWhenInactive(out response))
+        {
+            return false;
+        }
+
         if (!sender.HasAnyPermission(Permission))
         {
             response = "You do not have permission to inspect SER scripts.";
@@ -30,18 +35,34 @@ public class StatusCommand : ICommand, IUsePermissions
             return false;
         }
 
-        var showAll = string.Equals(arguments.FirstOrDefault(), "all", StringComparison.OrdinalIgnoreCase);
-        var limit = showAll ? int.MaxValue : DefaultLimit;
-        var accepted = ScriptCatalog.GetAcceptedScripts();
-        var failed = ScriptCatalog.GetFailedScripts();
-        var disabled = FileSystem.FileSystem.DisabledScriptPaths;
-        var disabledDirectories = FileSystem.FileSystem.DisabledScriptDirectoryPaths;
-        var skippedLinks = FileSystem.FileSystem.SkippedLinkDirectoryPaths;
-        var duplicates = FileSystem.FileSystem.DuplicateScriptPaths;
+        var firstArgument = arguments.FirstOrDefault();
+        var showAll = string.Equals(firstArgument, "all", StringComparison.OrdinalIgnoreCase);
+        // 'serstatus <name>' shows every entry whose file or folder name contains that text.
+        var filter = !showAll && !string.IsNullOrWhiteSpace(firstArgument) ? firstArgument!.Trim() : null;
+        var limit = showAll || filter is not null ? int.MaxValue : DefaultLimit;
+
+        bool Matches(string text) =>
+            filter is null || text.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        bool PathMatches(string path) => Matches(Path.GetFileName(path.TrimEnd('/', '\\')));
+
+        var accepted = ScriptCatalog.GetAcceptedScripts().Where(item => Matches(item.FileName)).ToArray();
+        var failed = ScriptCatalog.GetFailedScripts().Where(item => Matches(item.FileName)).ToArray();
+        var disabled = FileSystem.FileSystem.DisabledScriptPaths.Where(PathMatches).ToArray();
+        var disabledDirectories = FileSystem.FileSystem.DisabledScriptDirectoryPaths.Where(PathMatches).ToArray();
+        var skippedLinks = FileSystem.FileSystem.SkippedLinkDirectoryPaths.Where(PathMatches).ToArray();
+        var duplicates = FileSystem.FileSystem.DuplicateScriptPaths
+            .Where(pair => Matches(pair.Key))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
 
         var output = new StringBuilder();
         output.AppendLine("SER script status");
+        output.AppendLine($"Version: {MainPlugin.BuildVersion}");
         output.AppendLine($"Directory: {FileSystem.FileSystem.MainDirPath}");
+        if (filter is not null)
+        {
+            output.AppendLine($"Showing only names that contain '{filter}'.");
+        }
         output.AppendLine(
             $"Accepted: {accepted.Length} | Failed: {failed.Length} | " +
             $"Disabled by #: {disabled.Length} file(s), {disabledDirectories.Length} folder(s) | " +
@@ -72,7 +93,15 @@ public class StatusCommand : ICommand, IUsePermissions
                 $"> {pair.Key}\n" + string.Join("\n", pair.Value.Select(path => $"  {path}"))),
             limit);
 
-        if (!showAll && new[]
+        var totalShown = accepted.Length + failed.Length + disabled.Length + disabledDirectories.Length +
+                         skippedLinks.Length + duplicates.Count;
+        if (filter is not null && totalShown == 0)
+        {
+            output.AppendLine();
+            output.Append($"No script file or folder name contains '{filter}'.");
+        }
+
+        if (!showAll && filter is null && new[]
                 {
                     accepted.Length, failed.Length, disabled.Length, disabledDirectories.Length,
                     skippedLinks.Length, duplicates.Count
@@ -80,7 +109,7 @@ public class StatusCommand : ICommand, IUsePermissions
                 .Any(count => count > DefaultLimit))
         {
             output.AppendLine();
-            output.Append("Use 'serstatus all' to show every entry.");
+            output.Append("Use 'serstatus all' to show every entry, or 'serstatus NAME' to find one script.");
         }
 
         response = output.ToString().TrimEnd();
@@ -108,12 +137,14 @@ public class StatusCommand : ICommand, IUsePermissions
 
         if (materialized.Length > limit)
         {
-            output.AppendLine($"> ... {materialized.Length - limit} more");
+            output.AppendLine($"> ... and {materialized.Length - limit} more");
         }
     }
 
     public string Command => "serstatus";
     public string[] Aliases => ["serlist"];
-    public string Description => "Shows accepted, failed, disabled, excluded, linked, and conflicting scripts.";
+    public string Description =>
+        "Shows accepted, failed, disabled, excluded, linked, and conflicting scripts. " +
+        "Add a name to show only matching scripts, or 'all' to show every entry.";
     public string Permission => "ser.run";
 }

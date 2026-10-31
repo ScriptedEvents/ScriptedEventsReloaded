@@ -131,6 +131,25 @@ public static class ScriptCatalog
             return default;
         }
 
+        FileSystem.ParseSectionSelector(requestedName, out var fileName, out _);
+
+        // Event handlers and custom commands run known scripts many times per round. When the
+        // accepted file is still in place, refresh only that file instead of rescanning the
+        // whole directory on the main thread. New, moved or conflicting files are picked up by
+        // the full scan below (unknown names) and by 'serreload'.
+        if (SnapshotsByFileName.TryGetValue(fileName, out var knownSnapshot) && File.Exists(knownSnapshot.Path))
+        {
+            _isRefreshing = true;
+            try
+            {
+                return new RequestedRefreshResult(true, RefreshPathSafely(knownSnapshot.Path, false));
+            }
+            finally
+            {
+                _isRefreshing = false;
+            }
+        }
+
         if (!Directory.Exists(FileSystem.MainDirPath))
         {
             Directory.CreateDirectory(FileSystem.MainDirPath);
@@ -138,7 +157,9 @@ public static class ScriptCatalog
 
         try
         {
-            FileSystem.UpdateScriptPathCollection();
+            // Name conflicts are logged on startup and 'serreload', and GetSection explains them
+            // to whoever runs the script; logging them on every run would flood the console.
+            FileSystem.UpdateScriptPathCollection(logDuplicateErrors: false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -146,7 +167,6 @@ public static class ScriptCatalog
             return new RequestedRefreshResult(false, new RefreshSummary(0, 0, 1));
         }
 
-        FileSystem.ParseSectionSelector(requestedName, out var fileName, out _);
         var path = FileSystem.RegisteredScriptPaths.FirstOrDefault(candidate =>
             string.Equals(
                 Path.GetFileNameWithoutExtension(candidate),
@@ -216,6 +236,13 @@ public static class ScriptCatalog
         FileSystem.ParseSectionSelector(requestedName, out var fileName, out var requestedSection);
         if (!SnapshotsByFileName.TryGetValue(fileName, out var snapshot))
         {
+            if (FileSystem.DuplicateScriptPaths.TryGetValue(fileName, out var conflictingPaths))
+            {
+                return $"Script '{fileName}' was not loaded because {conflictingPaths.Length} files share that name:\n" +
+                       string.Join("\n", conflictingPaths.Select(path => $"> {path}")) +
+                       "\nRename all but one of these files, then run 'serreload'.";
+            }
+
             return $"Script '{requestedName}' is not registered.";
         }
 
@@ -432,7 +459,11 @@ public static class ScriptCatalog
                 error,
                 SnapshotsByPath.ContainsKey(path));
             Log.CompileError(candidate.FileName, error);
-            Logger.Warn($"SER kept the last known-good version of script '{candidate.FileName}' active.");
+            if (SnapshotsByPath.ContainsKey(path))
+            {
+                Logger.Warn($"SER kept the last known-good version of script '{candidate.FileName}' active.");
+            }
+
             return new RefreshSummary(0, 0, 1);
         }
 

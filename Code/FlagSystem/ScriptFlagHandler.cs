@@ -51,7 +51,9 @@ public static class ScriptFlagHandler
             }
             
             // DurationValue.StringRep can contain spaces, so keep the parseable source token.
+            // A trailing "# comment" is not part of the flag's values.
             var args = tokens.Skip(2)
+                .TakeWhile(t => t is not CommentToken)
                 .Select(t => t is DurationToken ? t.RawRep : t.BestStaticTextRepr())
                 .ToArray();
             var prefix = tokens.FirstOrDefault();

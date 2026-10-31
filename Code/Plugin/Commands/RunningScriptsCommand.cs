@@ -12,13 +12,19 @@ public class RunningScriptsCommand : ICommand, IUsePermissions
 {
     public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
     {
+        if (MainPlugin.RejectWhenInactive(out response))
+        {
+            return false;
+        }
+
         if (!sender.HasAnyPermission(Permission))
         {
             response = "You do not have permission to see running scripts.";
             return false;
         }
         
-        response = $"There are {Script.RunningScripts.Len} running scripts" 
+        var runningCount = Script.RunningScripts.Len;
+        response = (runningCount == 1 ? "There is 1 running script" : $"There are {runningCount} running scripts")
                    + Script.RunningScripts
                        .Select(s => s.Name)
                        .Aggregate(string.Empty, (a, b) => $"{a}\n> {b}");

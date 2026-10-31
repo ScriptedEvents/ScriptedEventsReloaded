@@ -13,6 +13,10 @@ public static class MethodIndex
 {
     public static readonly Dictionary<string, Method> NameToMethodIndex = [];
     public static readonly Dictionary<FrameworkBridge.Type, List<Method>> FrameworkDependentMethods = [];
+
+    // Other plugins register their methods once, when they load. The index is rebuilt every
+    // round, so remember their assemblies and add them again instead of silently dropping them.
+    private static readonly List<Assembly> ExternalAssemblies = [];
     
     /// <summary>
     /// Initializes the method index.
@@ -21,7 +25,11 @@ public static class MethodIndex
     {
         NameToMethodIndex.Clear();
         FrameworkDependentMethods.Clear();
-        AddAllDefinedMethodsInAssembly();
+        AddAllDefinedMethodsInAssembly(typeof(MethodIndex).Assembly);
+        foreach (var external in ExternalAssemblies.ToArray())
+        {
+            AddAllDefinedMethodsInAssembly(external);
+        }
     }
     
     /// <summary>
@@ -46,6 +54,11 @@ public static class MethodIndex
     public static void AddAllDefinedMethodsInAssembly(Assembly? assembly = null)
     {
         assembly ??= Assembly.GetCallingAssembly();
+        if (assembly != typeof(MethodIndex).Assembly && !ExternalAssemblies.Contains(assembly))
+        {
+            ExternalAssemblies.Add(assembly);
+        }
+
         var definedMethods = assembly.GetTypes()
             .Where(t => t.IsClass && !t.IsAbstract && typeof(Method).IsAssignableFrom(t))
             .Select(t =>

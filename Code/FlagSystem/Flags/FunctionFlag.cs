@@ -43,7 +43,7 @@ public class FunctionFlag : Flag, IMajorBehaviorFlag
                 switch (args.Length)
                 {
                     case < 1: return "Argument requires a variable.";
-                    case > 2: return "Argument expects only a single variable.";
+                    case > 1: return "Argument expects only a single variable.";
                 }
 
                 if (BaseToken.TryParse<VariableToken>(args.First(), null!)

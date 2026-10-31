@@ -11,6 +11,11 @@ public class StopCommand : ICommand, IUsePermissions
 {
     public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
     {
+        if (MainPlugin.RejectWhenInactive(out response))
+        {
+            return false;
+        }
+
         if (!sender.HasAnyPermission(Permission))
         {
             response = "You do not have permission to stop scripts.";
@@ -19,7 +24,7 @@ public class StopCommand : ICommand, IUsePermissions
 
         if (arguments.Count == 0)
         {
-            response = "No script name provided.";
+            response = "No script name provided. Usage: serstop NAME";
             return false;
         }
 

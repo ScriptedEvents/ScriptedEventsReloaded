@@ -76,7 +76,7 @@ public class OnPMERFlag : Flag, IMajorBehaviorFlag
 
         if (scr.RunReason != RunReason.Event)
         {
-            return $"Tried to run script by other mean than the ProjectMER '{_event}' event, which is not allowed.";
+            return $"This script runs only when the ProjectMER '{_event}' event happens.";
         }
 
         if (_require.Any(rvt => scr.TryGetVariable<Variable>(rvt).HasErrored()))

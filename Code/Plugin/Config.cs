@@ -11,6 +11,7 @@ public class Config : IConfig
 public class Config
 #endif
 {
+    [Description("Turns SER on or off. While it is off, no scripts load or run and SER commands only say that SER is off.")]
     public bool IsEnabled { get; set; } = true;
 
 #if EXILED

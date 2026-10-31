@@ -8,10 +8,15 @@ public class HelpCommand : ICommand
 {
     public string Command => MainPlugin.HelpCommandName;
     public string[] Aliases => [];
-    public string Description => "The help command of SER.";
+    public string Description => "Shows SER help: first steps, methods, events, flags and more.";
 
     public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
     {
+        if (MainPlugin.RejectWhenInactive(out response))
+        {
+            return false;
+        }
+
         if (arguments.Count > 0)
         {
             return DocsProvider.GetGeneralOutput(arguments, sender, out response, DocsFormat.PlainText);

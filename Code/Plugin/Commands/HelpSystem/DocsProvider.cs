@@ -83,6 +83,7 @@ public static class DocsProvider
             response = found.Results.Count == 0 ? "No matching symbols found. Try fewer words."
                 : string.Join("\n", found.Results.Select(c => $"- {Code(c.Symbol.Name)} ({c.Symbol.Kind}" +
                     (c.Symbol.Owner is null ? "" : $", {c.Symbol.Owner}") + ") — " + c.Symbol.Description +
+                    (string.IsNullOrWhiteSpace(c.Symbol.Description) || c.Symbol.Description.TrimEnd().EndsWith(".") ? "" : ".") +
                     (c.Symbol.Available ? "" : $" Requires {c.Symbol.RequiresIntegration}.") +
                     $" See {Code("serhelp " + c.Symbol.HelpQuery)}."));
             return true;
@@ -217,7 +218,7 @@ public static class DocsProvider
 
                 2. Create 'hello.ser' there with:
                 ```ser
-                Print "Hello from SER!"
+                Reply "Hello from SER!"
                 ```
 
                    Use .ser when your host allows unknown file types. Use 'hello.txt' as
@@ -234,8 +235,9 @@ public static class DocsProvider
                 4. Diagnose files with:
                    {Code("serstatus")}
 
-                Need examples? Run 'serexamples'. Generated files start with '#', so they
-                are disabled. Copy one or remove the leading '#', then run 'serreload'.
+                Need examples? Run 'serexamples' in the server console. Generated files and
+                folders start with '#', so they stay off. Remove the leading '#' from one
+                (or copy it to a name without '#'), then run 'serreload'.
 
                 Script names are global: only one file with a given base name may exist,
                 even when the files are in different folders.
@@ -247,7 +249,7 @@ public static class DocsProvider
         var methods = MethodIndex.GetMethods();
         var categories = MethodsByCategory(methods)
             .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
-            .Select(pair => $"- {Code(pair.Key)} — {pair.Value.Count} methods");
+            .Select(pair => $"{Code(pair.Key)} — {pair.Value.Count} methods");
 
         return $"""
                 SER currently exposes {methods.Length} methods.
@@ -381,7 +383,7 @@ public static class DocsProvider
         if (keyword.Arguments.Length == 0) return string.Empty;
 
         var lines = keyword.Arguments.Select(argument =>
-            $"- **{Code(argument.Syntax)}**{(argument.IsOptional ? " (optional)" : "")} — " +
+            $"**{Code(argument.Syntax)}**{(argument.IsOptional ? " (optional)" : "")} — " +
             $"{argument.Description} Expected: {argument.InputDescription}" +
             (argument.ConsumesRemainingValues ? " This argument accepts all remaining values." : string.Empty));
 
@@ -392,8 +394,8 @@ public static class DocsProvider
     {
         return
             $"""
-            Keywords alter how the script behaves, not by changing someones role, but the internal script execution.
-            They can range from simple things from stopping the script to handling advanced logic.
+            Keywords control how a script runs, for example {Code("if")}, {Code("wait")} and {Code("stop")}.
+            They range from simple steps, like stopping the script, to loops and error handling.
 
             Keywords are written as lowercase words, like {Code("stop")} and {Code("if")}.
 
@@ -532,9 +534,9 @@ public static class DocsProvider
 
         return
             $"""
-            Event is a signal that something happened on the server.
-            If the round has started, server will invoke an event (signal) called RoundStarted.
-            You can use this functionality to run your scripts when a certain event happens.
+            An event is something that happens in the game, such as a round starting or a player dying.
+            When the round starts, the game sends an event called RoundStarted.
+            You can run your scripts when a certain event happens.
 
             By putting `!-- OnEvent RoundStarted` at the top of your script, you will run your script when the round starts.
             You can put something different there, e.g. `!-- OnEvent Death`, which will run when someone has died.
@@ -618,6 +620,7 @@ public static class DocsProvider
              Event values are exposed as ev variables. Use `serhelp <eventName>`
              to inspect them and `-- require` to skip execution when selected values are absent.
              Using `IsAllowed false` in scripts using Registering or Spawning stops that UCR action.
+             This works only with SafeScripts turned off in SER's config.
 
              ## Available UCR events
              {sb}
@@ -649,8 +652,7 @@ public static class DocsProvider
     {
         return
             $"""
-            Enums are basically options, where an enum has set of all valid values, so a valid option is an enum value.
-            These enums are usually used to specify a room, door, zone etc.
+            An enum is a fixed list of names a method accepts, such as room, door or item names.
 
             To get the list of all available values that an enum has, just use 'serhelp <enumName>'.
             For example: 'serhelp RoomName' will get you a list of all available room names to use in methods.
@@ -694,13 +696,13 @@ public static class DocsProvider
             allMethods = allMethods.Where(m => m is IEssential).ToArray();
         }
 
-        var sb = new StringBuilder($"Hi! There are {allMethods.Length} {(essential ? "essential " : string.Empty)}methods available for your use!\n");
+        var sb = new StringBuilder($"SER has {allMethods.Length} {(essential ? "essential " : string.Empty)}methods.\n");
         sb.AppendLine($"If a method has {retsSuffix.TrimStart()}, it means that this method returns a value.");
         if (essential)
         {
-            sb.AppendLine("This list ONLY shows essential methods..");
+            sb.AppendLine("This list shows only the essential methods. Run 'serhelp methods all' for every method.");
         }
-        sb.AppendLine("If you want to get specific information about a given method, just do 'serhelp <MethodName>'!");
+        sb.AppendLine("For details about one method, run 'serhelp <MethodName>'.");
 
         foreach (var kvp in MethodsByCategory(allMethods).OrderBy(kvp => kvp.Key[0]))
         {
@@ -739,7 +741,7 @@ public static class DocsProvider
             .OfType<PredefinedPlayerVariable>()
             .ToList();
 
-        var sb = new StringBuilder($"Hi! There are {allVars.Count} variables available for your use!\n");
+        var sb = new StringBuilder($"SER has {allVars.Count} player groups you can use as variables.\n");
 
         var categories = allVars.Select(var => var.Category).Distinct().ToList();
         foreach (var category in categories)
@@ -827,8 +829,7 @@ public static class DocsProvider
             if (argument.ConsumesRemainingValues)
             {
                 sb.AppendLine(
-                    "  - This argument consumes all remaining values; every value provided AFTER " +
-                    "this one will also count towards THIS argument's values.");
+                    "  - Every value after this one also goes into this argument.");
             }
         }
 
@@ -970,7 +971,7 @@ public static class DocsProvider
 
 
             ## Enhanced property lookup
-            You can now inspect properties without knowing the exact type name:
+            You can inspect properties without knowing the exact type name:
 
             From a global variable:
             > serhelp properties *myVar
@@ -1012,7 +1013,7 @@ public static class DocsProvider
             ## Registered SCP:SL objects
             Use 'serhelp properties <objectName>' to see available properties for these types:
             {{registeredTypes}}
-            and many more not listed here!
+            Other object names work too.
             """;
     }
 
@@ -1277,6 +1278,13 @@ public static class DocsProvider
         var firstToken = inputTokens[0];
         if (firstToken is VariableToken varToken)
         {
+            if (!sender.HasAnyPermission(MethodCommand.RunPermission))
+            {
+                response = $"Looking up variables needs the '{MethodCommand.RunPermission}' permission. " +
+                           "To see the properties of a type, run 'serhelp properties <type name>'.";
+                return false;
+            }
+
             // Check for script:name scope
             Script? targetScript = null;
             var scriptParam = inputTokens.FirstOrDefault(t => t.RawRep.StartsWith("script:", StringComparison.OrdinalIgnoreCase));

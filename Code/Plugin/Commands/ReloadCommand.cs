@@ -11,6 +11,11 @@ public class ReloadCommand : ICommand, IUsePermissions
 {
     public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
     {
+        if (MainPlugin.RejectWhenInactive(out response))
+        {
+            return false;
+        }
+
         if (!sender.HasAnyPermission(Permission))
         {
             response = "You do not have permission to reload scripts.";

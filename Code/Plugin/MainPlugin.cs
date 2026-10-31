@@ -30,7 +30,7 @@ namespace SER.Code.Plugin;
 public class MainPlugin : LabApi.Loader.Features.Plugins.Plugin<Config> 
 {
     public override string Description => "The scripting language for SCP:SL.";
-    public override Version RequiredApiVersion => LabApiProperties.CurrentVersion;
+    public override Version RequiredApiVersion { get; } = new(LabApiProperties.CompiledVersion);
 #else
 public class MainPlugin : Exiled.API.Features.Plugin<Config> 
 {
@@ -39,12 +39,31 @@ public class MainPlugin : Exiled.API.Features.Plugin<Config>
     public override string Author => "Elektryk_Andrzej";
     public override Version Version => new(1, 0, 0);
 
+    public static string BuildVersion { get; } = typeof(MainPlugin).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+        .FirstOrDefault()?.InformationalVersion ?? "1.0.0";
+
     public static string GitHubLink => "https://github.com/ScriptedEvents/ScriptedEventsReloaded";
-    public static string DocsLink => GitHubLink + "/blob/main/docs/README.md";
+    public static string DocsLink => "https://scriptedevents.github.io/ScriptedEventsReloaded/";
     public static string DiscordLink => "https://discord.gg/3j54zBnbbD";
 
     public static string HelpCommandName => "serhelp";
     public static MainPlugin Instance { get; private set; } = null!;
+
+    /// <summary>
+    /// True while SER is enabled. LabAPI registers SER's commands even when the config turns SER off,
+    /// so every command checks this first.
+    /// </summary>
+    public static bool IsActive { get; private set; }
+
+    public static bool RejectWhenInactive(out string response)
+    {
+        response = IsActive
+            ? string.Empty
+            : "SER is turned off. Set 'is_enabled: true' in SER's config file and restart the server to use it.";
+        return !IsActive;
+    }
 
     private TeslaRuleHandler? _teslaRuleHandler;
     private DamageRuleHandler? _damageRuleHandler;
@@ -129,6 +148,7 @@ public class MainPlugin : Exiled.API.Features.Plugin<Config>
         }
         
         Instance = this;
+        IsActive = true;
         _scriptsLoadedDuringMapGeneration = false;
         
         if (Config.SendLogo)
@@ -156,6 +176,7 @@ public class MainPlugin : Exiled.API.Features.Plugin<Config>
     public override void OnDisabled()
 #endif
     {
+        IsActive = false;
         Script.StopAll();
         BetterCoros.KillAll();
         CountdownMethod.Clear();
@@ -222,7 +243,7 @@ public class MainPlugin : Exiled.API.Features.Plugin<Config>
 
         Logger.Raw(
             $"""
-             SER {Version} is ready.
+             SER {BuildVersion} is ready.
              Active script files: {FileSystem.ScriptCatalog.GetAcceptedScripts().Length}
              Files requiring attention: {FileSystem.ScriptCatalog.GetFailedScripts().Length}
              Name conflicts (not loaded, see serstatus): {FileSystem.FileSystem.DuplicateScriptPaths.Count}

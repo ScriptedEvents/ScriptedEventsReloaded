@@ -50,7 +50,7 @@ public class OnEventFlag : Flag, IMajorBehaviorFlag
 
         if (scr.RunReason != RunReason.Event)
         {
-            return $"Tried to run script by other mean than the '{_event}' event, which is not allowed.";
+            return $"This script runs only when the '{_event}' event happens.";
         }
 
         if (_require.Any(rvt => scr.TryGetVariable<Variable>(rvt).HasErrored()))

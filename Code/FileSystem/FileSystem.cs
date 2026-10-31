@@ -99,11 +99,37 @@ public static class FileSystem
         while (directories.Count > 0)
         {
             var directory = directories.Pop();
-            paths.AddRange(Directory.GetFiles(directory, "*.txt", SearchOption.TopDirectoryOnly));
-            paths.AddRange(Directory.GetFiles(directory, "*.ser", SearchOption.TopDirectoryOnly));
-
-            foreach (var childDirectory in Directory.GetDirectories(directory, "*", SearchOption.TopDirectoryOnly))
+            string[] files;
+            string[] childDirectories;
+            try
             {
+                // List every file and filter by extension ourselves: on Windows the "*.ser" pattern
+                // also matches editor backups such as "hello.ser~", and on Linux it misses "X.SER".
+                files = Directory.GetFiles(directory, "*", SearchOption.TopDirectoryOnly);
+                childDirectories = Directory.GetDirectories(directory, "*", SearchOption.TopDirectoryOnly);
+            }
+            catch (Exception exception) when (directory != MainDirPath
+                                              && exception is IOException or UnauthorizedAccessException)
+            {
+                // One unreadable folder must not stop every other script from loading.
+                if (logDuplicateErrors)
+                {
+                    Logger.Warn($"SER skipped the folder '{directory}' because it could not be read: {exception.Message}");
+                }
+
+                continue;
+            }
+
+            paths.AddRange(files.Where(IsScriptFile));
+
+            foreach (var childDirectory in childDirectories)
+            {
+                // SER keeps databases and custom configs here; their files are never scripts.
+                if (IsSamePath(childDirectory, DbDirPath) || IsSamePath(childDirectory, ConfigsDirPath))
+                {
+                    continue;
+                }
+
                 // Never follow links during recursive discovery. Besides allowing a script tree to
                 // escape MainDirPath, directory junctions can form cycles and make refresh hang.
                 if ((File.GetAttributes(childDirectory) & FileAttributes.ReparsePoint) != 0)
@@ -166,6 +192,18 @@ public static class FileSystem
             .ToArray();
     }
     
+    private static bool IsScriptFile(string path)
+    {
+        var extension = Path.GetExtension(path);
+        return string.Equals(extension, ".ser", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsSamePath(string first, string second) => string.Equals(
+        Path.GetFullPath(first).TrimEnd(DirectorySeparators),
+        Path.GetFullPath(second).TrimEnd(DirectorySeparators),
+        Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
     public static void Initialize()
     {
         if (!Directory.Exists(MainDirPath))

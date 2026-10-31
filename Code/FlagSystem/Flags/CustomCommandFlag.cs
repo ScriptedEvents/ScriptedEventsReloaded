@@ -226,10 +226,12 @@ public class CustomCommandFlag : Flag, IMajorBehaviorFlag
 
     public override Result Bind()
     {
-        if (ScriptCommands.Values.Any(flag => !ReferenceEquals(flag, this)
-                && string.Equals(flag.Command.Command, Command.Command, StringComparison.OrdinalIgnoreCase)))
+        if (ScriptCommands.Values.FirstOrDefault(flag => !ReferenceEquals(flag, this)
+                && string.Equals(flag.Command.Command, Command.Command, StringComparison.OrdinalIgnoreCase))
+            is { } owner)
         {
-            return $"A custom command named '{Command.Command}' is already registered by another script.";
+            return $"A custom command named '{Command.Command}' is already registered by script '{owner.ScriptName}'. " +
+                   "Rename one of the commands, or disable one of the scripts, then run 'serreload'.";
         }
         
         if (Command.RequireSender && Command.ConsoleTypes.HasFlag(ConsoleType.Server))
@@ -339,7 +341,7 @@ public class CustomCommandFlag : Flag, IMajorBehaviorFlag
             return true;
         }
 
-        return $"Tried to run script by other mean than the '{Command.Command}' command, which is not allowed.";
+        return $"This script runs only when someone uses the '{Command.Command}' command.";
     }
 
     public class CustomCommand : ICommand, IUsageProvider, IHelpProvider
@@ -372,7 +374,9 @@ public class CustomCommandFlag : Flag, IMajorBehaviorFlag
         public string? NoPermissionMessage;
         
         public TimeSpan PlayerCooldown = TimeSpan.Zero;
-        public Dictionary<Player, DateTime> NextEligibleDateForPlayer { get; } = [];
+        // Keyed by PlayerKey, not by Player: LabAPI creates a new Player object on every join,
+        // so rejoining must not reset a player's cooldown or use count.
+        public Dictionary<string, DateTime> NextEligibleDateForPlayer { get; } = [];
         public string? OnCooldownMessage;
         
         public TimeSpan GlobalCooldown = TimeSpan.Zero;
@@ -380,7 +384,7 @@ public class CustomCommandFlag : Flag, IMajorBehaviorFlag
         public string? OnGlobalCooldownMessage;
         
         public int MaxUses = 0;
-        public readonly Dictionary<Player, int> PlayerUses = [];
+        public readonly Dictionary<string, int> PlayerUses = [];
         public string? OnMaxUsesMessage;
         
         public int GlobalMaxUses = 0;
@@ -546,11 +550,11 @@ public class CustomCommandFlag : Flag, IMajorBehaviorFlag
         if (player is not null)
         {
             if (cmd.PlayerCooldown > TimeSpan.Zero)
-                cmd.NextEligibleDateForPlayer[player] = now + cmd.PlayerCooldown;
+                cmd.NextEligibleDateForPlayer[PlayerKey(player)] = now + cmd.PlayerCooldown;
             if (cmd.MaxUses > 0)
             {
-                cmd.PlayerUses.TryGetValue(player, out var uses);
-                cmd.PlayerUses[player] = uses + 1;
+                cmd.PlayerUses.TryGetValue(PlayerKey(player), out var uses);
+                cmd.PlayerUses[PlayerKey(player)] = uses + 1;
             }
         }
         if (cmd.GlobalCooldown > TimeSpan.Zero)
@@ -579,6 +583,9 @@ public class CustomCommandFlag : Flag, IMajorBehaviorFlag
             ? null
             : "This command is not available from this console.";
     }
+
+    public static string PlayerKey(Player plr) =>
+        plr.IsDummy || string.IsNullOrEmpty(plr.UserId) ? $"#{plr.PlayerId}" : plr.UserId;
 
     private static string? ValidatePlayer(CustomCommand cmd, Player plr)
     {
@@ -610,7 +617,7 @@ public class CustomCommandFlag : Flag, IMajorBehaviorFlag
         
         if (cmd.MaxUses > 0)
         {
-            cmd.PlayerUses.TryGetValue(plr, out var uses);
+            cmd.PlayerUses.TryGetValue(PlayerKey(plr), out var uses);
             if (uses >= cmd.MaxUses)
             {
                 if (cmd.OnMaxUsesMessage is not null)
@@ -627,7 +634,7 @@ public class CustomCommandFlag : Flag, IMajorBehaviorFlag
             return null;
         }
         
-        if (cmd.NextEligibleDateForPlayer.TryGetValue(plr, out var nextEligibleDate) && nextEligibleDate > DateTime.UtcNow)
+        if (cmd.NextEligibleDateForPlayer.TryGetValue(PlayerKey(plr), out var nextEligibleDate) && nextEligibleDate > DateTime.UtcNow)
         {
             var timeRemaining = Math.Round(
                 (nextEligibleDate - DateTime.UtcNow).TotalSeconds,
@@ -750,7 +757,7 @@ public class CustomCommandFlag : Flag, IMajorBehaviorFlag
         switch (args.Length)
         {
             case < 1: return "Cooldown requires a duration value.";
-            case > 2: return $"Cooldown expects only a single duration value, got given {args.Length} instead.";
+            case > 1: return $"Cooldown expects only a single duration value, got given {args.Length} instead.";
         }
 
         var rawValue = args[0];

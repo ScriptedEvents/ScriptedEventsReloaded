@@ -18,6 +18,11 @@ public class DocsCommand : ICommand, IUsePermissions
 {
     public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
     {
+        if (MainPlugin.RejectWhenInactive(out response))
+        {
+            return false;
+        }
+
         if (!sender.HasAnyPermission(Permission))
         {
             response = "You do not have permission to create documentation.";
@@ -119,7 +124,7 @@ public class DocsCommand : ICommand, IUsePermissions
 
     public string Command => "serdocs";
     public string[] Aliases => [];
-    public string Description => "Generates documentation for the plugin.";
+    public string Description => "Writes SER reference files to the Documentation folder inside the script folder.";
     public string Permission => "ser.docs";
 
     private static StringBuilder GetBuilder()

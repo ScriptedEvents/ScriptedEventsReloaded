@@ -1,6 +1,8 @@
 using CommandSystem;
 using LabApi.Features.Permissions;
 using SER.Code.FileSystem;
+using SER.Code.FlagSystem;
+using SER.Code.FlagSystem.Flags;
 using SER.Code.Plugin.Commands.Interfaces;
 using SER.Code.ScriptSystem;
 using SER.Code.ScriptSystem.Structures;
@@ -13,6 +15,11 @@ public class RunCommand : ICommand, IUsePermissions
 {
     public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
     {
+        if (MainPlugin.RejectWhenInactive(out response))
+        {
+            return false;
+        }
+
         if (!sender.HasAnyPermission(Permission))
         {
             response = "You do not have permission to run scripts.";
@@ -22,7 +29,7 @@ public class RunCommand : ICommand, IUsePermissions
         var name = arguments.FirstOrDefault();
         if (name is null)
         {
-            response = "No script name provided. Usage: serrun <script-name>.";
+            response = "No script name provided. Usage: serrun NAME (the file name without .ser or .txt).";
             return false;
         }
 
@@ -43,6 +50,19 @@ public class RunCommand : ICommand, IUsePermissions
                 response = BuildFailureResponse(requestedName, refresh.FileFound, originalError, finalError);
                 return false;
             }
+        }
+
+        // Event and command sections refuse to start from serrun. Say so plainly
+        // instead of reporting "requested to run" after the refusal.
+        var triggerFlag = ScriptFlagHandler.GetScriptFlags(script.Name)
+            .FirstOrDefault(flag => flag is OnEventFlag or OnPMERFlag or OnUCRFlag or CustomCommandFlag);
+        if (triggerFlag is not null)
+        {
+            response = triggerFlag is CustomCommandFlag
+                ? $"'{script.Name}' runs only when someone uses its custom command. It cannot be started with serrun."
+                : $"'{script.Name}' runs only when its event happens. It cannot be started with serrun.";
+            response += " If you just removed that flag from the file, run 'serreload' first.";
+            return false;
         }
 
         script.Run(RunReason.BaseCommand);

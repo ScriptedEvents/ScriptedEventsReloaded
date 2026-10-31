@@ -39,6 +39,11 @@ public class JSON_AddMethod : ReferenceReturningMethod<JObject>, ICanError
         {
             jsonToAddValueTo[key] = textValue.Value;
         }
+        else if (value is ColorValue colorValue)
+        {
+            // Unity colors cannot be turned into JSON directly; store the same text SER shows for them.
+            jsonToAddValueTo[key] = colorValue.StringRep;
+        }
         else
         {
             try

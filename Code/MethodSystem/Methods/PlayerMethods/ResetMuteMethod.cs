@@ -14,7 +14,9 @@ public class ResetMuteMethod : SynchronousMethod
         new PlayersArgument("players"),
         new BoolArgument("revoke permanent")
         {
-            DefaultValue = new(true, null)
+            DefaultValue = new(true, null),
+            Description = "true: also removes a saved mute, so it does not come back after a reconnect or restart. " +
+                          "false: only removes the mute for now."
         }
     ];
     

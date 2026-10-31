@@ -14,7 +14,9 @@ public class MuteMethod : SynchronousMethod
         new PlayersArgument("players"),
         new BoolArgument("is temporary")
         {
-            DefaultValue = new(true, null)
+            DefaultValue = new(true, null),
+            Description = "true: the mute lasts until the player leaves. " +
+                          "false: the mute is saved and stays after reconnects and server restarts."
         }
     ];
     

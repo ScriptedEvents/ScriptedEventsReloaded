@@ -11,7 +11,7 @@ namespace SER.Code.MethodSystem.Methods.RespawnMethods;
 [UsedImplicitly]
 public class GetWaveTimerMethod : ReturningMethod<DurationValue>, IAdditionalDescription
 {
-    public override string Description => "Returns the duration of a given spawn wave.";
+    public override string Description => "Returns how long until the given wave spawns.";
 
     public override Argument[] ExpectedArguments { get; } =
     [

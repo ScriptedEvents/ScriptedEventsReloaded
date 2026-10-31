@@ -2,6 +2,7 @@
 using SER.Code.ArgumentSystem.BaseArguments;
 using SER.Code.Extensions;
 using SER.Code.Helpers;
+using SER.Code.Integrations;
 using SER.Code.Integrations.Ucr;
 using SER.Code.MethodSystem.BaseMethods.Synchronous;
 using SER.Code.MethodSystem.Structures;
@@ -22,8 +23,8 @@ public class UCR_GetPlayersWithRoleMethod : ReturningMethod<PlayerValue>, IDepen
         new IntArgument("role id")
     ];
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         ReturnValue = UcrBridge.GetPlayersWithRole(Args.GetInt("role id")).ToPlayerValue();
-    }
+    });
 }

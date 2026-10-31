@@ -8,7 +8,7 @@ namespace SER.Code.MethodSystem.Methods.TeslaRuleMethods;
 [UsedImplicitly]
 public class AddTeslaIgnoreRuleMethod : SynchronousMethod
 {
-    public override string Description => "Sets the players that will be ignored by a tesla.";
+    public override string Description => "Adds a rule that stops teslas from reacting to the given players. Earlier rules stay active.";
 
     public override Argument[] ExpectedArguments { get; } =
     [

@@ -126,6 +126,16 @@ public class PlayerValue : Value, IValueWithProperties, IEnumerable<Player>
     {
         protected override Func<object, object>? Translator { get; } =
             obj => obj is PlayerValue { Players.Length: 1 } val ? val.Players[0] : obj;
+
+        protected override string? DescribeWrongInput(object obj) => obj switch
+        {
+            PlayerValue { Players.Length: 0 } =>
+                "This property needs exactly one player, but there are no players here.",
+            PlayerValue players =>
+                $"This property needs exactly one player, but there are {players.Players.Length} here. " +
+                "Use 'over' to go through them one by one, or pick one first, for example with Take @all 1.",
+            _ => null
+        };
     }
 
     public static readonly Dictionary<PlayerProperty, IValueWithProperties.PropInfo> PropertyInfoMap = new()
@@ -142,7 +152,7 @@ public class PlayerValue : Value, IValueWithProperties, IEnumerable<Player>
         [PlayerProperty.IsAlive] = new Info<BoolValue>(plr => plr.IsAlive, null),
         [PlayerProperty.UserId] = new Info<StaticTextValue>(plr => plr.UserId, "The ID of the account (like SteamID64)"),
         [PlayerProperty.PlayerId] = new Info<NumberValue>(plr => plr.PlayerId, "The ID that the server assigned for this round"),
-        [PlayerProperty.CustomInfo] = new Info<StaticTextValue>(plr => plr.CustomInfo, "Custom info set by the server"),
+        [PlayerProperty.CustomInfo] = new Info<StaticTextValue>(plr => plr.CustomInfo ?? string.Empty, "Custom info set by the server, or empty text when none is set"),
         [PlayerProperty.RoomRef] = new Info<ReferenceValue<Room>>(plr => new(plr.Room), "A reference to the room the player is in"),
         [PlayerProperty.Health] = new Info<NumberValue>(plr => (decimal)plr.Health, null),
         [PlayerProperty.MaxHealth] = new Info<NumberValue>(plr => (decimal)plr.MaxHealth, null),
@@ -153,7 +163,7 @@ public class PlayerValue : Value, IValueWithProperties, IEnumerable<Player>
         [PlayerProperty.HumeShieldRegenRate] = new Info<NumberValue>(plr => (decimal)plr.HumeShieldRegenRate, null),
         [PlayerProperty.Effects] = new Info<CollectionValue<TextValue>>(plr => new(plr.ActiveEffects.Select(e => e.GetType().Name.ToStaticTextValue())), "Collection of names of active effects"),
         [PlayerProperty.EffectReferences] = new Info<CollectionValue<ReferenceValue<StatusEffectBase>>>(plr => new(plr.ActiveEffects), "Collection of references of active effects"),
-        [PlayerProperty.GroupName] = new Info<StaticTextValue>(plr => plr.GroupName, "The name of the group (like admin or vip)"),
+        [PlayerProperty.GroupName] = new Info<StaticTextValue>(plr => plr.UserGroup is null ? string.Empty : plr.GroupName ?? string.Empty, "The name of the group (like admin or vip), or empty text when the player has no group"),
         [PlayerProperty.PosX] = new Info<NumberValue>(plr => (decimal)plr.Position.x, null),
         [PlayerProperty.PosY] = new Info<NumberValue>(plr => (decimal)plr.Position.y, null),
         [PlayerProperty.PosZ] = new Info<NumberValue>(plr => (decimal)plr.Position.z, null),
@@ -229,7 +239,7 @@ public class PlayerValue : Value, IValueWithProperties, IEnumerable<Player>
         [PlayerProperty.IsSpectatable] = new Info<BoolValue>(plr => plr.IsSpectatable, null),
         [PlayerProperty.IsJumping] = new Info<BoolValue>(plr => plr.RoleBase is IFpcRole currentRole && currentRole.FpcModule.Motor.JumpController.IsJumping, null),
         [PlayerProperty.IsGrounded] = new Info<BoolValue>(plr => plr.ReferenceHub.IsGrounded(), null),
-        [PlayerProperty.Stamina] = new Info<NumberValue>(plr => (decimal)plr.StaminaRemaining, "Returns the player's remaining stamina."),
+        [PlayerProperty.Stamina] = new Info<NumberValue>(plr => (decimal)plr.StaminaRemaining, "Remaining stamina from 0 to 1 (1 = full)."),
         [PlayerProperty.MovementState] = new Info<TextValue>(plr => plr.RoleBase is IFpcRole currentRole ? currentRole.FpcModule.CurrentMovementState.ToString().ToStaticTextValue() : new("None"), "Returns the player's movement state or 'None' if the player is not a first-person role."),
         [PlayerProperty.RoleColor] = new Info<ColorValue>(plr => plr.RoleBase.RoleColor, "Returns a color value of the player's role color."),
         [PlayerProperty.LifeId] = new Info<NumberValue>(plr => plr.LifeId, null),

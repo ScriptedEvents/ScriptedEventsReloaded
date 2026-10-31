@@ -7,7 +7,7 @@ namespace SER.Code.MethodSystem.Methods.PlayerMethods;
 [UsedImplicitly]
 public class SetGravityMethod : SynchronousMethod
 {
-    public override string Description => "Changes player gravity.";
+    public override string Description => "Changes player gravity. Normal gravity is 19.6.";
 
     public override Argument[] ExpectedArguments { get; } =
     [

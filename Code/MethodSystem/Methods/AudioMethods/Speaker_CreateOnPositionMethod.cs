@@ -3,14 +3,20 @@ using SER.Code.ArgumentSystem.Arguments;
 using SER.Code.ArgumentSystem.BaseArguments;
 using SER.Code.Extensions;
 using SER.Code.MethodSystem.BaseMethods.Synchronous;
+using SER.Code.MethodSystem.Structures;
 
 namespace SER.Code.MethodSystem.Methods.AudioMethods;
 
 [UsedImplicitly]
 // ReSharper disable once InconsistentNaming
-public class Speaker_CreateOnPositionMethod : SynchronousMethod
+public class Speaker_CreateOnPositionMethod : SynchronousMethod, ICanError
 {
     public override string Description => "Creates a speaker in a specified XYZ position.";
+
+    public string[] ErrorReasons =>
+    [
+        "A speaker with this name already exists."
+    ];
 
     public override Argument[] ExpectedArguments { get; } =
     [
@@ -33,10 +39,11 @@ public class Speaker_CreateOnPositionMethod : SynchronousMethod
             DefaultValue = new(15f, null),
             Description = "The maximum audible distance for the audio."
         },
-        new BoolArgument("is stereo")
+        new BoolArgument("is 3D")
         {
             DefaultValue = new(true, null),
-            Description = "Whether the audio will be 3D."
+            Description = "true: the sound comes from the speaker and gets quieter with distance. " +
+                          "false: everyone in range hears it at the same volume."
         },
         ..Argument.PlayersArgumentUpdating(
             "target players",
@@ -55,8 +62,9 @@ public class Speaker_CreateOnPositionMethod : SynchronousMethod
         var volume = Args.GetFloat("volume");
         var minDistance = Args.GetFloat("min distance");
         var maxDistance = Args.GetFloat("max distance");
-        var isStereo = Args.GetBool("is stereo");
+        var is3D = Args.GetBool("is 3D");
         var targetPlayers = Args.GetPlayers("target players").MaybeNull();
+        SpeakerNames.EnsureFree(this, speakerName);
         
         Func<ReferenceHub, bool>? condition;
         if (targetPlayers is not null && Args.GetBool("update target players"))
@@ -73,14 +81,16 @@ public class Speaker_CreateOnPositionMethod : SynchronousMethod
             condition = null;
         }
         
-        AudioPlayer.Create(
+        var created = AudioPlayer.Create(
             speakerName, 
             condition: condition,
             onIntialCreation: p =>
             {        
-                var speaker = p.AddSpeaker("Main", volume, isStereo, minDistance, maxDistance);
+                var speaker = p.AddSpeaker("Main", volume, is3D, minDistance, maxDistance);
                 speaker.Position = new(x, y, z);
             }
         );
+
+        SpeakerNames.EnsureCreated(this, created, speakerName);
     }
 }

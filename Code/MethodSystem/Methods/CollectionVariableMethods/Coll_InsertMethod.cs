@@ -15,7 +15,7 @@ public class Coll_InsertMethod : SynchronousMethod, IAdditionalDescription
 
     public string AdditionalDescription =>
         "If value is a CollectionValue, it will nest the collection inside the collection variable. " +
-        "Use JoinCollections for combining collection values.";
+        "Use Coll.Join for combining collection values.";
 
     public override Argument[] ExpectedArguments { get; } =
     [

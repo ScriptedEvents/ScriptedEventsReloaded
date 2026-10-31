@@ -30,8 +30,9 @@ public class TimeInfoMethod : LiteralValueReturningMethod
             new("dayOfWeekNumber", "Instead of returning e.g. 'Monday', will return 1"),
             "dayOfMonth",
             "dayOfYear",
-            new("unixTimeUtc","Useful for making discord timestamps "),
-            "unixTimeLocal")
+            new("unixTimeUtc", "Seconds since 1 January 1970 (UTC). Use this for Discord timestamps."),
+            new("unixTimeLocal", "Like unixTimeUtc, but moved by the server's time zone offset, " +
+                                 "so it matches the server's wall clock. Do not use it for Discord timestamps."))
     ];
     
     public override void Execute()
@@ -50,7 +51,8 @@ public class TimeInfoMethod : LiteralValueReturningMethod
             "dayofmonth" => new NumberValue(DateTime.Now.Day),
             "dayofyear" => new NumberValue(DateTime.Now.DayOfYear),
             "unixtimeutc" => new NumberValue(DateTimeOffset.UtcNow.ToUnixTimeSeconds()),
-            "unixtimelocal" => new NumberValue(DateTimeOffset.Now.ToUnixTimeSeconds()),
+            "unixtimelocal" => new NumberValue(
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds() + (long)DateTimeOffset.Now.Offset.TotalSeconds),
             _ => throw new CoreInvariantException()
         };
     }

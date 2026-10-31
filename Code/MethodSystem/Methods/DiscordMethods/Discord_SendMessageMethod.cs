@@ -35,12 +35,13 @@ public class Discord_SendMessageMethod : YieldingMethod, ICanError
         var messageObject = Args.GetReference<Discord_CreateMessageMethod.DMessage>("message object");
         var threadId = Args.GetText("thread id");
         
-        if (!webhookUrl.StartsWith("https://discord.com/api/webhooks/"))
+        if (!DiscordWebhook.IsValidUrl(webhookUrl))
             throw new ScriptRuntimeError(this, ErrorReasons.Last());
 
         return HTTP_PostMethod.RequestSend(
             this, 
-            webhookUrl + (!threadId.IsEmpty() ? $"?thread_id={threadId}" : ""), 
-            messageObject);
+            webhookUrl + (!threadId.IsEmpty() ? $"?thread_id={threadId}" : ""),
+            messageObject,
+            shownAddress: DiscordWebhook.ShownAddress);
     }
 }

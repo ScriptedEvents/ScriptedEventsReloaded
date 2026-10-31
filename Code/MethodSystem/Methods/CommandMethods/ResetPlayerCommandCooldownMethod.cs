@@ -29,7 +29,7 @@ public class ResetPlayerCommandCooldownMethod : SynchronousMethod
         {
             foreach (var player in players)
             {
-                dict.Remove(player);
+                dict.Remove(CustomCommandFlag.PlayerKey(player));
             }
         }
         else

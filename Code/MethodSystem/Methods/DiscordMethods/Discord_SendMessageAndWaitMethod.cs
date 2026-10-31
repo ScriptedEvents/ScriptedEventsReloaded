@@ -39,7 +39,7 @@ public class Discord_SendMessageAndWaitMethod : YieldingReturningMethod<TextValu
         var messageObject = Args.GetReference<Discord_CreateMessageMethod.DMessage>("message object");
         var threadId = Args.GetText("thread id");
         
-        if (!webhookUrl.StartsWith("https://discord.com/api/webhooks/"))
+        if (!DiscordWebhook.IsValidUrl(webhookUrl))
             throw new ScriptRuntimeError(this, ErrorReasons.Last());
         
         using UnityWebRequest request = new UnityWebRequest(
@@ -57,7 +57,7 @@ public class Discord_SendMessageAndWaitMethod : YieldingReturningMethod<TextValu
         {
             throw new ScriptRuntimeError(
                 this,
-                $"Address {webhookUrl} has returned an error: {error}"
+                HTTP_PostMethod.DescribeError(DiscordWebhook.ShownAddress, error, request)
             );
         }
 

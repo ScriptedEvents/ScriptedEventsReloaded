@@ -21,6 +21,11 @@ public class PlayerCassieMethod : SynchronousMethod
         new TextArgument("subtitles")
         {
             DefaultValue = new("", "empty"),
+        },
+        new FloatArgument("glitch scale", 0, 1, true)
+        {
+            DefaultValue = new(0f, "0%"),
+            Description = "How much the announcement glitches, from 0% (clean) to 100%."
         }
     ];
 
@@ -30,6 +35,7 @@ public class PlayerCassieMethod : SynchronousMethod
         var isNoisy = Args.GetOption("mode") == "jingle";
         var message = Args.GetText("message");
         var subtitles = Args.GetText("subtitles");
+        var glitch = Args.GetFloat("glitch scale");
 
         foreach (var player in labApiPlayers)
         {
@@ -37,7 +43,7 @@ public class PlayerCassieMethod : SynchronousMethod
                 message, 
                 subtitles,
                 isNoisy, 
-                1
+                glitch
             );
         }
     }

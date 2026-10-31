@@ -37,7 +37,8 @@ public class Get096TargetsMethod : ReturningMethod<PlayerValue>, ICanError
             ReturnValue = new PlayerValue(Player.ReadyList
                 .Select(plr => plr.RoleBase is Scp096Role paleGuy ? paleGuy.Targets : null)
                 .RemoveNulls()
-                .Flatten());
+                .Flatten()
+                .Distinct());
             return;
         }
         

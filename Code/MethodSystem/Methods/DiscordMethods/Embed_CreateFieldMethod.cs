@@ -25,6 +25,7 @@ public class Embed_CreateFieldMethod : ReferenceReturningMethod<Embed_CreateFiel
         },
         new BoolArgument("inline")
         {
+            DefaultValue = new(false, "each field on its own line"),
             Description = "Determines if fields sit side-by-side."
         }
     ];

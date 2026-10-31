@@ -2,6 +2,7 @@ using SER.Code.ArgumentSystem.Arguments;
 using SER.Code.ArgumentSystem.BaseArguments;
 using SER.Code.ArgumentSystem.Structures;
 using SER.Code.Helpers;
+using SER.Code.Integrations;
 using SER.Code.Integrations.Mer;
 using SER.Code.MethodSystem.BaseMethods.Synchronous;
 using SER.Code.MethodSystem.Structures;
@@ -23,13 +24,13 @@ public class MER_GetObjectsMethod : ReturningMethod<CollectionValue<ReferenceVal
         new TextArgument("object ID") { DefaultValue = new("", "all IDs") }
     ];
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         ReturnValue = new CollectionValue<ReferenceValue<MERObject>>(MerBridge.GetObjects(
             Args.GetText("map name"),
             Args.GetText("object ID"),
             Args.GetOption("object type")));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -45,10 +46,10 @@ public class MER_GetObjectDefinitionMethod : ReferenceReturningMethod<MERObjectD
     ];
     public string[] ErrorReasons => ["The map is not loaded.", "The object ID does not exist in the map."];
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         ReturnValue = MerBridge.GetObjectDefinition(Args.GetText("map name"), Args.GetText("object ID"));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -73,7 +74,7 @@ public class MER_CreateObjectMethod : ReferenceReturningMethod<MERObjectDefiniti
     ];
     public string[] ErrorReasons => ["The object type or schematic name is invalid.", "The object ID already exists.", "ProjectMER failed to spawn the object."];
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         ReturnValue = MerBridge.CreateObject(
             Args.GetOption("object type"),
@@ -83,7 +84,7 @@ public class MER_CreateObjectMethod : ReferenceReturningMethod<MERObjectDefiniti
             Args.GetFloat("y position"),
             Args.GetFloat("z position"),
             Args.GetText("schematic name"));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -94,7 +95,7 @@ public class MER_DeleteObjectMethod : SynchronousMethod, IAdditionalDescription,
     public string AdditionalDescription => "Deletes the definition and every spawned copy.";
     public override Argument[] ExpectedArguments { get; } = [new ReferenceArgument<IMerObjectReference>("MER object reference")];
     public string[] ErrorReasons => ["The referenced map or object no longer exists."];
-    public override void Execute() => MerBridge.DeleteObject(Args.GetReference<IMerObjectReference>("MER object reference"));
+    public override void Execute() => IntegrationErrors.Run(this, () => MerBridge.DeleteObject(Args.GetReference<IMerObjectReference>("MER object reference")));
 }
 
 [UsedImplicitly]
@@ -110,12 +111,12 @@ public class MER_RenameObjectMethod : ReferenceReturningMethod<MERObjectDefiniti
     ];
     public string[] ErrorReasons => ["The old object no longer exists.", "The new object ID is already used."];
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         ReturnValue = MerBridge.RenameObject(
             Args.GetReference<IMerObjectReference>("MER object reference"),
             Args.GetText("new object ID"));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -132,13 +133,13 @@ public class MER_MoveObjectToMapMethod : ReferenceReturningMethod<MERObjectDefin
     ];
     public string[] ErrorReasons => ["The source object no longer exists.", "The destination already contains the requested ID."];
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         ReturnValue = MerBridge.MoveObjectToMap(
             Args.GetReference<IMerObjectReference>("MER object reference"),
             Args.GetText("new map name"),
             Args.GetText("new object ID"));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -149,7 +150,7 @@ public class MER_RefreshObjectMethod : SynchronousMethod, IAdditionalDescription
     public string AdditionalDescription => "Properties that require reloading destroy and recreate the runtime object after a short MER delay. Fetch a new object reference afterward.";
     public override Argument[] ExpectedArguments { get; } = [new ReferenceArgument<IMerObjectReference>("MER object reference")];
     public string[] ErrorReasons => ["The referenced map or object no longer exists."];
-    public override void Execute() => MerBridge.RefreshObject(Args.GetReference<IMerObjectReference>("MER object reference"));
+    public override void Execute() => IntegrationErrors.Run(this, () => MerBridge.RefreshObject(Args.GetReference<IMerObjectReference>("MER object reference")));
 }
 
 [UsedImplicitly]
@@ -161,7 +162,7 @@ public class MER_SetPositionMethod : SynchronousMethod, IAdditionalDescription, 
     public override Argument[] ExpectedArguments { get; } = MerTransformArguments.Create("position");
     public string[] ErrorReasons => MerTransformArguments.ErrorReasons;
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         MerBridge.SetPosition(
             Args.GetReference<IMerReference>("MER reference"),
@@ -169,7 +170,7 @@ public class MER_SetPositionMethod : SynchronousMethod, IAdditionalDescription, 
             Args.GetFloat("x position"),
             Args.GetFloat("y position"),
             Args.GetFloat("z position"));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -181,7 +182,7 @@ public class MER_SetRotationMethod : SynchronousMethod, IAdditionalDescription, 
     public override Argument[] ExpectedArguments { get; } = MerTransformArguments.Create("rotation");
     public string[] ErrorReasons => MerTransformArguments.ErrorReasons;
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         MerBridge.SetRotation(
             Args.GetReference<IMerReference>("MER reference"),
@@ -189,7 +190,7 @@ public class MER_SetRotationMethod : SynchronousMethod, IAdditionalDescription, 
             Args.GetFloat("x rotation"),
             Args.GetFloat("y rotation"),
             Args.GetFloat("z rotation"));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -201,7 +202,7 @@ public class MER_SetScaleMethod : SynchronousMethod, IAdditionalDescription, ICa
     public override Argument[] ExpectedArguments { get; } = MerTransformArguments.Create("scale");
     public string[] ErrorReasons => MerTransformArguments.ErrorReasons;
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         MerBridge.SetScale(
             Args.GetReference<IMerReference>("MER reference"),
@@ -209,7 +210,7 @@ public class MER_SetScaleMethod : SynchronousMethod, IAdditionalDescription, ICa
             Args.GetFloat("x scale"),
             Args.GetFloat("y scale"),
             Args.GetFloat("z scale"));
-    }
+    });
 }
 
 internal static class MerObjectTypeArguments

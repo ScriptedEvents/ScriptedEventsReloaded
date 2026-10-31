@@ -29,7 +29,8 @@ public class Toy_DestroyMethod : SynchronousMethod, ICanError
     {
         var toy = Args.GetReference<AdminToy>("toy reference");
         
-        if (!NetworkServer.spawned.ContainsValue(toy.GameObject.NetworkIdentity))
+        if (toy.IsDestroyed || toy.GameObject == null
+            || !NetworkServer.spawned.ContainsValue(toy.GameObject.NetworkIdentity))
             throw new ScriptRuntimeError(this, ErrorReasons[0]);
         
         toy.Destroy();

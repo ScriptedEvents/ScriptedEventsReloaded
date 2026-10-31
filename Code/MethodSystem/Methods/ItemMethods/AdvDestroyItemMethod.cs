@@ -1,4 +1,5 @@
-﻿using LabApi.Features.Wrappers;
+﻿using InventorySystem;
+using LabApi.Features.Wrappers;
 using SER.Code.ArgumentSystem.Arguments;
 using SER.Code.ArgumentSystem.BaseArguments;
 using SER.Code.MethodSystem.BaseMethods.Synchronous;
@@ -25,7 +26,11 @@ public class AdvDestroyItemMethod : SynchronousMethod
 
         foreach (var item in selection.Items)
         {
-            item.CurrentOwner?.RemoveItem(item);
+            // The item may have moved to another player since the reference was made, so look it up by serial.
+            var holder = ItemOwnership.GetHolder(item)
+                         ?? Player.List.FirstOrDefault(p => !p.IsDestroyed
+                                                            && p.Inventory.UserInventory.Items.ContainsKey(item.Serial));
+            holder?.Inventory.ServerRemoveItem(item.Serial, null);
             if (Pickup.Get(item.Serial) is { } pickup)
             {
                 DestroyPickup(pickup);

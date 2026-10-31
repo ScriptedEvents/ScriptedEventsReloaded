@@ -25,7 +25,8 @@ public class GetRoomByNameMethod : ReferenceReturningMethod<Room>, IAdditionalDe
     public override void Execute()
     {
         var roomName = Args.GetEnum<RoomName>("room name");
-        var room = Room.List.Where(r => r.Name == roomName).GetRandomValue();
+        var matchingRooms = Room.List.Where(r => r.Name == roomName).ToArray();
+        var room = matchingRooms.Length > 0 ? matchingRooms.GetRandomValue() : null;
         if (room is null)
         {
             throw new ScriptRuntimeError(this, $"No room found with the provided name '{roomName}'.");

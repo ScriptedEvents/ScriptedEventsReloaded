@@ -41,9 +41,18 @@ public class HTTP_PostMethod : YieldingMethod, ICanError
         return RequestSend(this, address, jsonData);
     }
     
-    public static IEnumerator<float> RequestSend(Method caller, string url, JObject? jsonData, string method = "POST")
+    // shownAddress: what error messages call the address. Pass something other than the URL when the URL
+    // holds a secret, such as a Discord webhook token.
+    public static IEnumerator<float> RequestSend(
+        Method caller,
+        string url,
+        JObject? jsonData,
+        string method = "POST",
+        string? shownAddress = null)
     {
         using var request = new UnityWebRequest(url, method);
+        // Keep the response so errors can show the server's explanation.
+        request.downloadHandler = new DownloadHandlerBuffer();
 
         if (jsonData is not null)
         {
@@ -57,11 +66,36 @@ public class HTTP_PostMethod : YieldingMethod, ICanError
         
         if (request.error is { } error)
         {
-            throw new ScriptRuntimeError(
-                caller,
-                $"Address {url} has returned an error: {error}"
-            );
+            throw new ScriptRuntimeError(caller, DescribeError(shownAddress ?? $"Address {url}", error, request));
         }
+    }
+
+    /// <summary>
+    /// Builds an error message that includes the start of the server's reply, which usually says what was wrong.
+    /// </summary>
+    public static string DescribeError(string shownAddress, string error, UnityWebRequest request)
+    {
+        var message = $"{shownAddress} has returned an error: {error}";
+
+        string? body;
+        try
+        {
+            body = request.downloadHandler?.text;
+        }
+        catch (Exception)
+        {
+            body = null;
+        }
+
+        if (string.IsNullOrWhiteSpace(body))
+            return message;
+
+        body = body!.Trim();
+        const int maxLength = 500;
+        if (body.Length > maxLength)
+            body = body.Substring(0, maxLength) + "...";
+
+        return $"{message}. Reply: {body}";
     }
 
     public static IEnumerator<float> SendWithPolicy(Method caller, UnityWebRequest request)

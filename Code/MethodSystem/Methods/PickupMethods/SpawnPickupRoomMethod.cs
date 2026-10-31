@@ -19,15 +19,15 @@ public class SpawnPickupRoomMethod : SynchronousMethod, ICanError
         new RoomArgument("room to spawn pickup in"),
         new FloatArgument("relative x")
         {
-            DefaultValue = new(0, null)
+            DefaultValue = new(0f, null)
         },
         new FloatArgument("relative y")
         {
-            DefaultValue = new(0, null)
+            DefaultValue = new(0f, null)
         },
         new FloatArgument("relative z")
         {
-            DefaultValue = new(0, null)
+            DefaultValue = new(0f, null)
         },
     ];
 

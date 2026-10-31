@@ -9,7 +9,8 @@ namespace SER.Code.MethodSystem.Methods.TextMethods;
 // ReSharper disable once InconsistentNaming
 public class Text_ReplaceMethod : ReturningMethod<TextValue>
 {
-    public override string Description => "Replaces given values in a given text.";
+    public override string Description => "Replaces every copy of a piece of text with another text. " +
+                                          "If the text to replace is empty, the original text is returned unchanged.";
 
     public override Argument[] ExpectedArguments { get; } =
     [
@@ -24,6 +25,6 @@ public class Text_ReplaceMethod : ReturningMethod<TextValue>
         var text = Args.GetText("text to replace");
         var replacement = Args.GetText("replacement text");
         
-        ReturnValue = new StaticTextValue(value.Replace(text, replacement));
+        ReturnValue = new StaticTextValue(text.Length == 0 ? value : value.Replace(text, replacement));
     }
 }

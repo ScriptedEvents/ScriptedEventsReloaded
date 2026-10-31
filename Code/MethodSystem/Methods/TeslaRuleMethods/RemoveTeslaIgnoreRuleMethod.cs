@@ -7,7 +7,7 @@ namespace SER.Code.MethodSystem.Methods.TeslaRuleMethods;
 [UsedImplicitly]
 public class RemoveTeslaIgnoreRuleMethod : SynchronousMethod
 {
-    public override string Description => "Resets the list of players ignored by a tesla.";
+    public override string Description => "Removes tesla ignore rules with the given ID, or all rules if no ID is given.";
 
     public override Argument[] ExpectedArguments { get; } = 
     [

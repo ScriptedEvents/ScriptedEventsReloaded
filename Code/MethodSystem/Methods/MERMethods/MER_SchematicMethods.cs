@@ -1,6 +1,7 @@
 using SER.Code.ArgumentSystem.Arguments;
 using SER.Code.ArgumentSystem.BaseArguments;
 using SER.Code.Helpers;
+using SER.Code.Integrations;
 using SER.Code.Integrations.Mer;
 using SER.Code.MethodSystem.BaseMethods.Synchronous;
 using SER.Code.MethodSystem.Structures;
@@ -30,7 +31,7 @@ public class MER_SpawnSchematicMethod : ReferenceReturningMethod<MERSchematic>, 
     ];
     public string[] ErrorReasons => ["The schematic does not exist, is invalid, or ProjectMER cancelled its spawning event."];
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         ReturnValue = MerBridge.SpawnSchematic(
             Args.GetText("schematic name"),
@@ -43,7 +44,7 @@ public class MER_SpawnSchematicMethod : ReferenceReturningMethod<MERSchematic>, 
             Args.GetFloat("x scale"),
             Args.GetFloat("y scale"),
             Args.GetFloat("z scale"));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -54,7 +55,7 @@ public class MER_DestroySchematicMethod : SynchronousMethod, IAdditionalDescript
     public string AdditionalDescription => "Only standalone schematic references are accepted.";
     public override Argument[] ExpectedArguments { get; } = [new ReferenceArgument<MERSchematic>("schematic reference")];
     public string[] ErrorReasons => ["The schematic was already destroyed or the reference is invalid."];
-    public override void Execute() => MerBridge.DestroySchematic(Args.GetReference<MERSchematic>("schematic reference"));
+    public override void Execute() => IntegrationErrors.Run(this, () => MerBridge.DestroySchematic(Args.GetReference<MERSchematic>("schematic reference")));
 }
 
 [UsedImplicitly]
@@ -66,11 +67,11 @@ public class MER_GetSchematicBlocksMethod : ReturningMethod<CollectionValue<Refe
     public override Argument[] ExpectedArguments { get; } = [new ReferenceArgument<MERSchematic>("schematic reference")];
     public string[] ErrorReasons => ["The schematic reference is no longer valid."];
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         ReturnValue = new CollectionValue<ReferenceValue<MERSchematicBlock>>(
             MerBridge.GetSchematicBlocks(Args.GetReference<MERSchematic>("schematic reference")));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -82,11 +83,11 @@ public class MER_GetAnimatorsMethod : ReturningMethod<CollectionValue<ReferenceV
     public override Argument[] ExpectedArguments { get; } = [new ReferenceArgument<MERSchematic>("schematic reference")];
     public string[] ErrorReasons => ["The schematic reference is no longer valid."];
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         ReturnValue = new CollectionValue<ReferenceValue<MERAnimator>>(
             MerBridge.GetAnimators(Args.GetReference<MERSchematic>("schematic reference")));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -98,14 +99,14 @@ public class MER_PlayAnimationMethod : SynchronousMethod, IAdditionalDescription
     public override Argument[] ExpectedArguments { get; } = MerAnimationArguments.Create("state name");
     public string[] ErrorReasons => MerAnimationArguments.ErrorReasons;
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         MerBridge.PlayAnimation(
             Args.GetReference<MERSchematic>("schematic reference"),
             Args.GetText("state name"),
             Args.GetInt("animator index"),
             Args.GetText("animator name"));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -123,14 +124,14 @@ public class MER_SetAnimationStateMethod : SynchronousMethod, IAdditionalDescrip
     ];
     public string[] ErrorReasons => MerAnimationArguments.ErrorReasons;
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         MerBridge.SetAnimationBool(
             Args.GetReference<MERSchematic>("schematic reference"),
             Args.GetText("parameter name"),
             Args.GetBool("state"),
             Args.GetInt("animator index"));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -147,13 +148,13 @@ public class MER_StopAnimationMethod : SynchronousMethod, IAdditionalDescription
     ];
     public string[] ErrorReasons => MerAnimationArguments.ErrorReasons;
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         MerBridge.StopAnimation(
             Args.GetReference<MERSchematic>("schematic reference"),
             Args.GetInt("animator index"),
             Args.GetText("animator name"));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -165,13 +166,13 @@ public class MER_ShowSchematicMethod : SynchronousMethod, IAdditionalDescription
     public override Argument[] ExpectedArguments { get; } = MerVisibilityArguments.Create();
     public string[] ErrorReasons => MerVisibilityArguments.ErrorReasons;
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         MerBridge.SetSchematicVisibility(
             Args.GetPlayers("players"),
             Args.GetReference<MERSchematic>("schematic reference"),
             true);
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -183,13 +184,13 @@ public class MER_HideSchematicMethod : SynchronousMethod, IAdditionalDescription
     public override Argument[] ExpectedArguments { get; } = MerVisibilityArguments.Create();
     public string[] ErrorReasons => MerVisibilityArguments.ErrorReasons;
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         MerBridge.SetSchematicVisibility(
             Args.GetPlayers("players"),
             Args.GetReference<MERSchematic>("schematic reference"),
             false);
-    }
+    });
 }
 
 internal static class MerAnimationArguments

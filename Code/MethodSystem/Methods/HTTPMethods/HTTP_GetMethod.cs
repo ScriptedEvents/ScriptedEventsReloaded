@@ -38,8 +38,7 @@ public class HTTP_GetMethod : YieldingReferenceReturningMethod<JObject>, ICanErr
         if (webRequest.error is { } error)
         {
             throw new ScriptRuntimeError(this, 
-                $"Address {address} has returned an error: {error}"
-            );
+                HTTP_PostMethod.DescribeError($"Address {address}", error, webRequest));
         }
 
         try

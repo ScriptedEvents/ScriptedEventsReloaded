@@ -8,7 +8,7 @@ namespace SER.Code.MethodSystem.Methods.AudioMethods;
 // ReSharper disable once InconsistentNaming
 public class Speaker_DestroyMethod : SynchronousMethod
 {
-    public override string Description => "Destroys a speaker.";
+    public override string Description => "Destroys a speaker. Its name can be used for a new speaker right away.";
 
     public override Argument[] ExpectedArguments { get; } =
     [
@@ -19,7 +19,9 @@ public class Speaker_DestroyMethod : SynchronousMethod
     {
         if (AudioPlayer.TryGet(Args.GetText("speaker name"), out var ap))
         {
-            UnityEngine.Object.Destroy(ap);
+            // DestroyImmediate frees the name now, so "Speaker.Destroy x" followed by creating x again works.
+            // A normal Destroy only runs at the end of the frame, and would then also remove the new speaker's name.
+            UnityEngine.Object.DestroyImmediate(ap.gameObject);
         }
     }
 }

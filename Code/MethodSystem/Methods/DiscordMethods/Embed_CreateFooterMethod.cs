@@ -21,16 +21,21 @@ public class Embed_CreateFooterMethod : ReferenceReturningMethod<Embed_CreateFoo
         },
         new TextArgument("icon url")
         {
+            DefaultValue = new(null, "none"),
             Description = "Small square image next to the footer text."
         }
     ];
     
     public override void Execute()
     {
-        ReturnValue = new()
+        var footer = new DEmbedFooter
         {
-            ["text"] = Args.GetText("content"),
-            ["icon_url"] = Args.GetText("icon url")
+            ["text"] = Args.GetText("content")
         };
+
+        // Discord rejects the whole message if icon_url is present but empty, so only send it when given.
+        if (Args.GetText("icon url") is { Length: > 0 } iconUrl) footer["icon_url"] = iconUrl;
+
+        ReturnValue = footer;
     }
 }

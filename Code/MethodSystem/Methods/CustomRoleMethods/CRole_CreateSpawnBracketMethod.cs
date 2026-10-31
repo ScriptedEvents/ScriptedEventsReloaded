@@ -11,7 +11,7 @@ namespace SER.Code.MethodSystem.Methods.CustomRoleMethods;
 // ReSharper disable once InconsistentNaming
 public class CRole_CreateSpawnBracketMethod : ReferenceReturningMethod<SpawnBracket>, IAdditionalDescription, ICanError
 {
-    public override string Description => "Creates a spawn bracket for a the bracket spawn system.";
+    public override string Description => "Creates a spawn bracket for the bracket spawn system.";
 
     public string AdditionalDescription =>
         "Example: If you define a bracket with lower bound 3 and upper bound 5, and amount to spawn 2, then if there " +

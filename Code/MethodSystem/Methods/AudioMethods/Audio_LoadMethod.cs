@@ -14,8 +14,10 @@ public class Audio_LoadMethod : SynchronousMethod, IAdditionalDescription, ICanE
 
     public string AdditionalDescription =>
         """
-        SER is using 'AudioPlayerApi' to manage audio. 
-        This method does not error using SER's system, most audio errors will be logged by AudioPlayerApi to the console.
+        SER is using 'AudioPlayerApi' to manage audio.
+        Stops with an error if the file is missing or cannot be loaded. More detail is printed to the console by AudioPlayerApi.
+        Loading reads the whole file at once, and the server pauses while it does. Long files can cause a
+        noticeable freeze, so load clips when the round starts or while waiting for players, not during gameplay.
         Your .ogg file MUST BE:
         - 48kHz
         - single (mono) channel

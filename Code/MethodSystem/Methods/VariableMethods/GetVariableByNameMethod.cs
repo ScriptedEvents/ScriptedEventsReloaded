@@ -31,9 +31,9 @@ public class GetVariableByNameMethod : ReturningMethod, ICanError
     {
         var variableName = Args.GetText("variable name");
 
-        if (Tokenizer.GetTokenFromString(variableName, Script, null)
-            .HasErrored(out var error, out var token))
-            throw new ExecutionInvariantException(error);
+        if (string.IsNullOrWhiteSpace(variableName)
+            || Tokenizer.GetTokenFromString(variableName, Script, null).HasErrored(out _, out var token))
+            throw new ScriptRuntimeError(this, ErrorReasons[0]);
         
         if (token is not VariableToken variableToken)
             throw new ScriptRuntimeError(this, ErrorReasons[0]);

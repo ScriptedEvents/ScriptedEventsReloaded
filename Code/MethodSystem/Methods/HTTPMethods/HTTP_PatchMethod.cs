@@ -3,7 +3,6 @@ using SER.Code.ArgumentSystem.Arguments;
 using SER.Code.ArgumentSystem.BaseArguments;
 using SER.Code.MethodSystem.BaseMethods.Yielding;
 using SER.Code.MethodSystem.Structures;
-using UnityEngine.Networking;
 
 namespace SER.Code.MethodSystem.Methods.HTTPMethods;
 
@@ -19,12 +18,7 @@ public class HTTP_PatchMethod : YieldingMethod, ICanError
         new ReferenceArgument<JObject>("json data to patch")
     ];
 
-    public string[] ErrorReasons =>
-    [
-        nameof(UnityWebRequest.Result.ConnectionError),
-        nameof(UnityWebRequest.Result.DataProcessingError),
-        nameof(UnityWebRequest.Result.ProtocolError)
-    ];
+    public string[] ErrorReasons => HTTP_PostMethod.HttpErrorReasons;
     
     public override IEnumerator<float> Execute()
     {

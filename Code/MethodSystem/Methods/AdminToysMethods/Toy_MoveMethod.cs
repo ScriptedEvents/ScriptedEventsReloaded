@@ -1,6 +1,7 @@
-﻿using LabApi.Features.Wrappers;
+using LabApi.Features.Wrappers;
 using SER.Code.ArgumentSystem.Arguments;
 using SER.Code.ArgumentSystem.BaseArguments;
+using SER.Code.Exceptions;
 using SER.Code.MethodSystem.BaseMethods.Synchronous;
 using SER.Code.MethodSystem.Structures;
 using UnityEngine;
@@ -19,24 +20,27 @@ public class Toy_MoveMethod : SynchronousMethod, ICanError, IAdditionalDescripti
     [
         "The Admin Toy hasn't been spawned yet or doesn't exist anymore."
     ];
-    
+
     public override Argument[] ExpectedArguments { get; } =
     [
         new ReferenceArgument<AdminToy>("toy reference"),
-        
+
         new FloatArgument("x position"),
         new FloatArgument("y position"),
         new FloatArgument("z position"),
     ];
-    
+
     public override void Execute()
     {
         var toy = Args.GetReference<AdminToy>("toy reference");
+        if (toy.IsDestroyed)
+            throw new ScriptRuntimeError(this, ErrorReasons[0]);
+
         var pos = new Vector3(
             Args.GetFloat("x position"),
             Args.GetFloat("y position"),
             Args.GetFloat("z position"));
-        
+
         toy.Transform.Translate(pos);
     }
 

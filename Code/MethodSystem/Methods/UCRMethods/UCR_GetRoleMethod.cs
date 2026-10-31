@@ -1,6 +1,7 @@
 ﻿using SER.Code.ArgumentSystem.Arguments;
 using SER.Code.ArgumentSystem.BaseArguments;
 using SER.Code.Helpers;
+using SER.Code.Integrations;
 using SER.Code.Integrations.Ucr;
 using SER.Code.MethodSystem.BaseMethods.Synchronous;
 using SER.Code.MethodSystem.Structures;
@@ -23,8 +24,8 @@ public class UCR_GetRoleMethod : ReferenceReturningMethod<UCRRole>, IAdditionalD
         new PlayerArgument("player")
     ];
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         ReturnValue = UcrBridge.GetRole(Args.GetPlayer("player"))!;
-    }
+    });
 }

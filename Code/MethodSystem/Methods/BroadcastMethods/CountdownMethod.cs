@@ -1,4 +1,4 @@
-﻿using LabApi.Features.Wrappers;
+using LabApi.Features.Wrappers;
 using MEC;
 using SER.Code.ArgumentSystem.Arguments;
 using SER.Code.ArgumentSystem.BaseArguments;
@@ -11,8 +11,9 @@ namespace SER.Code.MethodSystem.Methods.BroadcastMethods;
 public class CountdownMethod : SynchronousMethod
 {
     public static readonly Dictionary<Player, CoroutineHandle> Coroutines = new();
-    
-    public override string Description => "Creates a countdown using broadcasts.";
+
+    public override string Description =>
+        "Creates a countdown using broadcasts. While it runs, it replaces any other broadcast the player sees.";
 
     public override Argument[] ExpectedArguments { get; } =
     [
@@ -23,13 +24,13 @@ public class CountdownMethod : SynchronousMethod
             Description = "Use %seconds% to get seconds remaining until the end of the countdown."
         }
     ];
-    
+
     public override void Execute()
     {
         var players = Args.GetPlayers("players");
         var duration = Args.GetDuration("duration");
         var title = Args.GetText("title");
-        
+
         foreach (var plr in players)
         {
             CoroutineHandle coro = default;
@@ -40,9 +41,9 @@ public class CountdownMethod : SynchronousMethod
                     Coroutines.Remove(plr);
                 }
             });
-            if (Coroutines.TryGetValue(plr, out var coroutine)) 
+            if (Coroutines.TryGetValue(plr, out var coroutine))
                 coroutine.Kill();
-            
+
             Coroutines[plr] = coro;
         }
     }
@@ -51,13 +52,16 @@ public class CountdownMethod : SynchronousMethod
     {
         while (duration.TotalSeconds > 0)
         {
+            // Stop for players who left; sending to them only fills the console with network errors.
+            if (player.IsDestroyed || !player.IsReady) yield break;
+
             var isLastCycle = duration.TotalSeconds <= 1;
             var secondsRemaining = Math.Round(duration.TotalSeconds, MidpointRounding.AwayFromZero);
             var currentTitle = title.Replace("%seconds%", secondsRemaining.ToString());
-            
+
             player.ClearBroadcasts();
             Server.SendBroadcast(player, currentTitle, (ushort)(isLastCycle ? 1 : 2));
-            
+
             duration -= TimeSpan.FromSeconds(1);
             yield return Timing.WaitForSeconds(1);
         }

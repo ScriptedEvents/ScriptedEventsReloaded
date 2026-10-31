@@ -28,7 +28,10 @@ public class Text_PadMethod : ReturningMethod<TextValue>, ICanError, IAdditional
         new OptionsArgument("pad direction",
             "left",
             "right"),
-        new IntArgument("length"),
+        new IntArgument("length", 0, 10_000)
+        {
+            Description = "The length the text should have after padding. Longer text is left as it is."
+        },
         new TextArgument("character")
         {
             Description = "Has to be exactly 1 character long."

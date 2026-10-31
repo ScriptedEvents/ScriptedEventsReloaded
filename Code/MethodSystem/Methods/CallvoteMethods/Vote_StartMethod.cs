@@ -1,9 +1,7 @@
-﻿using Callvote.API;
-using Callvote.API.VoteTemplate;
-using Callvote.Features;
-using LabApi.Features.Wrappers;
+﻿using LabApi.Features.Wrappers;
 using SER.Code.ArgumentSystem.Arguments;
 using SER.Code.ArgumentSystem.BaseArguments;
+using SER.Code.Exceptions;
 using SER.Code.Extensions;
 using SER.Code.Helpers;
 using SER.Code.MethodSystem.BaseMethods.Synchronous;
@@ -13,11 +11,18 @@ namespace SER.Code.MethodSystem.Methods.CallvoteMethods;
 
 [UsedImplicitly]
 // ReSharper disable once InconsistentNaming
-public class Vote_StartMethod : SynchronousMethod, IDependOnFramework
+public class Vote_StartMethod : SynchronousMethod, IDependOnFramework, ICanError
 {
     public FrameworkBridge.Type DependsOn => FrameworkBridge.Type.Callvote;
     
-    public override string Description => "Starts a vote.";
+    public override string Description => "Starts a vote. The script does not wait for the result.";
+
+    public string[] ErrorReasons =>
+    [
+        "Another vote is already running and the Callvote queue is off.",
+        "The Callvote vote queue is full or paused.",
+        "The asking player has already started the most votes allowed this round."
+    ];
 
     public override Argument[] ExpectedArguments { get; } =
     [
@@ -42,20 +47,13 @@ public class Vote_StartMethod : SynchronousMethod, IDependOnFramework
             Vote_CreateOptionMethod.VoteOption, 
             ReferenceArgument<Vote_CreateOptionMethod.VoteOption>>("options");
         
-        var voteOptions = new HashSet<VoteOption>();
-        foreach (var o in rawOptions)
+        try
         {
-            voteOptions.Add(new VoteOption(o.Option, o.DisplayText));
+            VoteStarter.Start(askingPlayer, question, rawOptions, null);
         }
-
-        var voting = new CustomVote(
-            askingPlayer,
-            question,
-            $"SER.{question}",
-            null,
-            voteOptions
-        );
-        
-        VoteHandler.CallVote(voting);
+        catch (InvalidOperationException e)
+        {
+            throw new ScriptRuntimeError(this, e.Message);
+        }
     }
 }

@@ -132,9 +132,10 @@ public class ParsePlayersMethod : ReturningMethod<PlayerValue>, IAdditionalDescr
                     }
                     case Item item:
                     {
-                        if (item.CurrentOwner != null)
+                        // Only the player who still holds the item; the game remembers old owners too.
+                        if (ItemMethods.ItemOwnership.GetHolder(item) is { } holder)
                         {
-                            ReturnValue = item.CurrentOwner.ToPlayerValue();
+                            ReturnValue = holder.ToPlayerValue();
                             return;
                         }
                         break;

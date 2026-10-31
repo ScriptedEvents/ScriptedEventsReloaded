@@ -17,7 +17,8 @@ public class Speaker_CreatePlayerAttachedMethod : SynchronousMethod, ICanError
 
     public string[] ErrorReasons =>
     [
-        "Player does not have a model to attach a speaker to."
+        "Player does not have a model to attach a speaker to.",
+        "A speaker with this name already exists."
     ];
 
     public override Argument[] ExpectedArguments { get; } =
@@ -39,10 +40,11 @@ public class Speaker_CreatePlayerAttachedMethod : SynchronousMethod, ICanError
             DefaultValue = new(15f, null),
             Description = "The maximum audible distance for the audio."
         },
-        new BoolArgument("is stereo")
+        new BoolArgument("is 3D")
         {
             DefaultValue = new(true, null),
-            Description = "Whether the audio will be 3D."
+            Description = "true: the sound comes from the speaker and gets quieter with distance. " +
+                          "false: everyone in range hears it at the same volume."
         },
         ..Argument.PlayersArgumentUpdating(
             "target players",
@@ -59,9 +61,15 @@ public class Speaker_CreatePlayerAttachedMethod : SynchronousMethod, ICanError
         var volume = Args.GetFloat("volume");
         var minDistance = Args.GetFloat("min distance");
         var maxDistance = Args.GetFloat("max distance");
-        var isStereo = Args.GetBool("is stereo");
+        var is3D = Args.GetBool("is 3D");
         var targetPlayers = Args.GetPlayers("target players").MaybeNull();
-        
+        SpeakerNames.EnsureFree(this, speakerName);
+
+        // Checked before the speaker exists, so a failure does not leave a half-made speaker that blocks the name.
+        var playerTransform = player.GameObject?.transform
+                              ?? throw new ScriptRuntimeError(this,
+                                  $"Player '{player.Nickname}' does not have a model to attach a speaker to.");
+
         Func<ReferenceHub, bool>? condition;
         if (targetPlayers is not null && Args.GetBool("update target players"))
         {
@@ -77,20 +85,20 @@ public class Speaker_CreatePlayerAttachedMethod : SynchronousMethod, ICanError
             condition = null;
         }
         
-        AudioPlayer.Create(
-            speakerName, 
+        var created = AudioPlayer.Create(
+            speakerName,
             condition: condition,
             onIntialCreation: p =>
-            {        
-                p.transform.parent = player.GameObject?.transform 
-                                     ?? throw new ScriptRuntimeError(this, 
-                                         $"Player '{player.Nickname}' does not have a model to attach a speaker to.");
-                
-                var speaker = p.AddSpeaker("Main", volume, isStereo, minDistance, maxDistance);
-                
-                speaker.transform.parent = player.GameObject.transform;
+            {
+                p.transform.parent = playerTransform;
+
+                var speaker = p.AddSpeaker("Main", volume, is3D, minDistance, maxDistance);
+
+                speaker.transform.parent = playerTransform;
                 speaker.transform.localPosition = Vector3.zero;
             }
         );
+
+        SpeakerNames.EnsureCreated(this, created, speakerName);
     }
 }

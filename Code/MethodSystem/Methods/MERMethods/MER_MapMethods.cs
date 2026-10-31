@@ -1,6 +1,7 @@
 using SER.Code.ArgumentSystem.Arguments;
 using SER.Code.ArgumentSystem.BaseArguments;
 using SER.Code.Helpers;
+using SER.Code.Integrations;
 using SER.Code.Integrations.Mer;
 using SER.Code.MethodSystem.BaseMethods.Synchronous;
 using SER.Code.MethodSystem.Structures;
@@ -20,10 +21,10 @@ public class MER_LoadMapMethod : SynchronousMethod, ICanError, IDependOnFramewor
         new TextArgument("map name")
     ];
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         MerBridge.LoadMap(Args.GetText("map name"));
-    }
+    });
 
     public string[] ErrorReasons => ["The map does not exist, is invalid, or ProjectMER failed to spawn it."];
 }
@@ -35,7 +36,7 @@ public class MER_UnloadMapMethod : ReturningMethod<BoolValue>, IAdditionalDescri
     public override string Description => "Unloads a MER map.";
     public string AdditionalDescription => "Returns true when the map was loaded.";
     public override Argument[] ExpectedArguments { get; } = [new TextArgument("map name")];
-    public override void Execute() => ReturnValue = MerBridge.UnloadMap(Args.GetText("map name"));
+    public override void Execute() => IntegrationErrors.Run(this, () => ReturnValue = MerBridge.UnloadMap(Args.GetText("map name")));
 }
 
 [UsedImplicitly]
@@ -46,7 +47,7 @@ public class MER_SaveMapMethod : SynchronousMethod, IAdditionalDescription, ICan
     public string AdditionalDescription => "MER merges Untitled into the target, reloads it, and clears Untitled.";
     public override Argument[] ExpectedArguments { get; } = [new TextArgument("map name")];
     public string[] ErrorReasons => ["The map could not be serialized or written.", "The reserved Untitled name was provided."];
-    public override void Execute() => MerBridge.SaveMap(Args.GetText("map name"));
+    public override void Execute() => IntegrationErrors.Run(this, () => MerBridge.SaveMap(Args.GetText("map name")));
 }
 
 [UsedImplicitly]
@@ -62,12 +63,12 @@ public class MER_MergeMapsMethod : SynchronousMethod, IAdditionalDescription, IC
     ];
     public string[] ErrorReasons => ["Fewer than two input maps were provided.", "An input map does not exist or is invalid.", "The output map could not be written."];
 
-    public override void Execute()
+    public override void Execute() => IntegrationErrors.Run(this, () =>
     {
         MerBridge.MergeMaps(
             Args.GetText("output map name"),
             Args.GetRemainingArguments<string, TextArgument>("input map names"));
-    }
+    });
 }
 
 [UsedImplicitly]
@@ -76,7 +77,7 @@ public class MER_GetAvailableMapsMethod : ReturningMethod<CollectionValue<Static
     public FrameworkBridge.Type DependsOn => FrameworkBridge.Type.ProjectMapEditorReborn;
     public override string Description => "Lists available MER maps.";
     public override Argument[] ExpectedArguments { get; } = [];
-    public override void Execute() => ReturnValue = new CollectionValue<StaticTextValue>(MerBridge.GetAvailableMapNames());
+    public override void Execute() => IntegrationErrors.Run(this, () => ReturnValue = new CollectionValue<StaticTextValue>(MerBridge.GetAvailableMapNames()));
 }
 
 [UsedImplicitly]
@@ -85,7 +86,7 @@ public class MER_GetAvailableSchematicsMethod : ReturningMethod<CollectionValue<
     public FrameworkBridge.Type DependsOn => FrameworkBridge.Type.ProjectMapEditorReborn;
     public override string Description => "Lists available MER schematics.";
     public override Argument[] ExpectedArguments { get; } = [];
-    public override void Execute() => ReturnValue = new CollectionValue<StaticTextValue>(MerBridge.GetAvailableSchematicNames());
+    public override void Execute() => IntegrationErrors.Run(this, () => ReturnValue = new CollectionValue<StaticTextValue>(MerBridge.GetAvailableSchematicNames()));
 }
 
 [UsedImplicitly]
@@ -95,7 +96,7 @@ public class MER_GetLoadedMapsMethod : ReturningMethod<CollectionValue<Reference
     public override string Description => "Lists loaded MER maps.";
     public string AdditionalDescription => "Each reference exposes name and object; object is the actual MER map.";
     public override Argument[] ExpectedArguments { get; } = [];
-    public override void Execute() => ReturnValue = new CollectionValue<ReferenceValue<MERMap>>(MerBridge.GetLoadedMaps());
+    public override void Execute() => IntegrationErrors.Run(this, () => ReturnValue = new CollectionValue<ReferenceValue<MERMap>>(MerBridge.GetLoadedMaps()));
 }
 
 [UsedImplicitly]
@@ -106,7 +107,7 @@ public class MER_GetLoadedMapMethod : ReferenceReturningMethod<MERMap>, IAdditio
     public string AdditionalDescription => "The returned reference exposes name and object; object is the actual MER map.";
     public override Argument[] ExpectedArguments { get; } = [new TextArgument("map name")];
     public string[] ErrorReasons => ["The requested map is not loaded."];
-    public override void Execute() => ReturnValue = MerBridge.GetLoadedMap(Args.GetText("map name"));
+    public override void Execute() => IntegrationErrors.Run(this, () => ReturnValue = MerBridge.GetLoadedMap(Args.GetText("map name")));
 }
 
 [UsedImplicitly]
@@ -117,5 +118,5 @@ public class MER_ReadMapDataMethod : ReferenceReturningMethod<MERMap>, IAddition
     public string AdditionalDescription => "Returns a detached map reference; it is not spawned or added to loaded maps.";
     public override Argument[] ExpectedArguments { get; } = [new TextArgument("map name")];
     public string[] ErrorReasons => ["The requested map file does not exist or is invalid."];
-    public override void Execute() => ReturnValue = MerBridge.ReadMapData(Args.GetText("map name"));
+    public override void Execute() => IntegrationErrors.Run(this, () => ReturnValue = MerBridge.ReadMapData(Args.GetText("map name")));
 }

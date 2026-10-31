@@ -24,8 +24,9 @@ public class WarheadInfoMethod : ReturningMethod
             "isArmed",
             "hasStarted",
             "isDetonated",
-            "timeToDenotation",
-            new Option("duration", "same as timeToDenotation")
+            new Option("timeToDetonation", "Time left until the warhead explodes"),
+            new Option("timeToDenotation", "Old spelling of timeToDetonation, kept so existing scripts still work"),
+            new Option("duration", "Same as timeToDetonation")
         )
     ];
 
@@ -38,7 +39,7 @@ public class WarheadInfoMethod : ReturningMethod
             "isarmed" => new BoolValue(Warhead.LeverStatus),
             "hasstarted" => new BoolValue(Warhead.IsDetonationInProgress),
             "isdetonated" => new BoolValue(Warhead.IsDetonated),
-            "duration" or "timetodenotation" => new DurationValue(TimeSpan.FromSeconds(AlphaWarheadController.TimeUntilDetonation)),
+            "duration" or "timetodetonation" or "timetodenotation" => new DurationValue(TimeSpan.FromSeconds(AlphaWarheadController.TimeUntilDetonation)),
             _ => throw new GameStateInvariantException()
         };
     }

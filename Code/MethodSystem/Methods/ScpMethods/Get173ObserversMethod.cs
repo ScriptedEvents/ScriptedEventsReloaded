@@ -37,7 +37,8 @@ public class Get173ObserversMethod : ReturningMethod<PlayerValue>, ICanError
             ReturnValue = new PlayerValue(Player.ReadyList
                 .Select(plr => plr.RoleBase is Scp173Role sculpture ? sculpture.ObservingPlayers : null)
                 .RemoveNulls()
-                .Flatten());
+                .Flatten()
+                .Distinct());
             return;
         }
         

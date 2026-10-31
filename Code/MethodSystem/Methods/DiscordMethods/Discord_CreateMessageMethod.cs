@@ -42,7 +42,7 @@ public class Discord_CreateMessageMethod : ReferenceReturningMethod<Discord_Crea
         },
         new ReferenceArgument<Embed_CreateMethod.DEmbed>("embeds")
         {
-            Description = "An list containing up to 10 rich embed objects.",
+            Description = "A list containing up to 10 rich embed objects.",
             // i dont know if we can use both at the same time lmao - andrzej
             DefaultValue = new(Array.Empty<Embed_CreateMethod.DEmbed>(), "none"),
             ConsumesRemainingValues = true

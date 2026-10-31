@@ -7,7 +7,10 @@ namespace SER.Code.MethodSystem.Methods.HealthMethods;
 [UsedImplicitly]
 public class AddHumeMethod : SynchronousMethod
 {
-    public override string Description => $"Adds hume shield to players. Do not confuse this method with {nameof(SetHumeShieldMethod)}";
+    public override string Description =>
+        $"Adds hume shield to players, up to the player's max hume shield. Do not confuse this method with {NameOfMethod(typeof(SetHumeShieldMethod))}. " +
+        "Humans and other roles without a hume shield have a max of 0, so nothing happens for them; " +
+        $"use {NameOfMethod(typeof(SetHumeShieldMethod))} for them first.";
 
     public override Argument[] ExpectedArguments { get; } =
     [

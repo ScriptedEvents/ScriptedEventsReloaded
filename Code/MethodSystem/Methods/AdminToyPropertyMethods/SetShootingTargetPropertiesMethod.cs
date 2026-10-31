@@ -27,6 +27,6 @@ public class SetShootingTargetPropertiesMethod : SynchronousMethod
 
         if (Args.GetNullableInt("max hp")          is { } hp)        target.Base._maxHp = hp;
         if (Args.GetNullableInt("auto reset time") is { } autoReset) target.Base._autoDestroyTime = autoReset;
-        if (Args.GetNullableBool("synchronize damage") is { } sync) target.Base._syncMode = sync;
+        if (Args.GetNullableBool("synchronize damage") is { } sync) target.Base.Network_syncMode = sync; // the Network setter also tells players about the change
     }
 }

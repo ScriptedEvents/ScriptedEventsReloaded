@@ -44,12 +44,12 @@ public class Discord_EditMessageMethod : YieldingMethod, ICanError
         if (messageId.IsEmpty())
             throw new ScriptRuntimeError(this, ErrorReasons[^2]);
         
-        if (!webhookUrl.StartsWith("https://discord.com/api/webhooks/"))
+        if (!DiscordWebhook.IsValidUrl(webhookUrl))
             throw new ScriptRuntimeError(this, ErrorReasons.Last());
         
         var messageURL = webhookUrl + "/messages/" + messageId +
                          (!threadId.IsEmpty() ? $"?thread_id={threadId}" : "");
 
-        return HTTP_PostMethod.RequestSend(this, messageURL, messageObject, "PATCH");
+        return HTTP_PostMethod.RequestSend(this, messageURL, messageObject, "PATCH", DiscordWebhook.ShownAddress);
     }
 }

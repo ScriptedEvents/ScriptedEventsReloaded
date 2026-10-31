@@ -20,17 +20,17 @@ public class SetAHPMethod : SynchronousMethod
         },
         new FloatArgument("limit", 0)
         {
-            DefaultValue = new(75, null),
+            DefaultValue = new(75f, null),
             Description = "The upper limit of AHP."
         },
         new FloatArgument("decay")
         {
-            DefaultValue = new(1.2, null),
+            DefaultValue = new(1.2f, null),
             Description = "AHP lost per second. Use a negative number to regenerate AHP."
         },
         new FloatArgument("efficacy", 0, 1, true)
         {
-            DefaultValue = new(0.7, "70%"),
+            DefaultValue = new(0.7f, "70%"),
             Description = "The percent of incoming damage absorbed by AHP."
         },
         new DurationArgument("sustain")

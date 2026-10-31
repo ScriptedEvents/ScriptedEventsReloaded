@@ -21,7 +21,7 @@ public class CassieMethod : SynchronousMethod
         {
             DefaultValue = new("", "empty"),
         },
-        new FloatArgument("glitch scale", 0, 1)
+        new FloatArgument("glitch scale", 0, 1, true)
         {
             DefaultValue = new(0f, "0%"),
             Description = "The amount of glitching to apply to the announcement, from 0% to 100%"

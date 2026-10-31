@@ -23,7 +23,7 @@ directories. Docusaurus category metadata is not Markdown and is omitted.
 
 ```powershell
 cd website
-npm install
+npm ci
 npm start
 ```
 
@@ -56,3 +56,7 @@ GitHub Actions builds pull requests and deploys `main` to GitHub Pages. The
 workflow also rebuilds the standalone visual editor from the committed language
 manifest snapshot before Docusaurus runs, then validates the machine-readable
 artifacts before uploading the Pages bundle.
+
+See [the dependency review](SECURITY-NOTES.md) for the current security pins and
+the two remaining build/preview advisories. Run `npm audit --audit-level=high`
+before publishing.

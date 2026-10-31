@@ -34,12 +34,38 @@ public class ParenthesesToken : BaseToken, IValueToken
             return new Error($"In parentheses {RawRep}".AsError() + tokenizeError.AsError());
         }
         
+        if (tokens.Length == 0)
+        {
+            return new Error("Empty parentheses '()' do not hold a value. Put the math inside them, for example (1 + 2).");
+        }
+
         Tokens = tokens;
+
+        // Checked now so math that uses these parentheses can report the mistake when the script loads.
+        // It is not an error here: the parentheses may never be used as math.
+        if (NumericExpressionResolver.CompileExpression(Tokens).HasErrored(out var compileError, out var compiled))
+        {
+            CompileError = $"The math in {RawRep} is not complete: {compileError}";
+        }
+        else
+        {
+            _expression = compiled;
+        }
+
         return new Success();
     }
 
+    /// <summary>
+    ///     Why the content of these parentheses is not valid math, or null when it is.
+    /// </summary>
+    public string? CompileError { get; private set; }
+
+    private NumericExpressionResolver.CompiledExpression? _expression;
+
     public TryGet<object> ParseExpression()
     {
+        if (_expression is not null) return _expression.Evaluate();
+
         if (NumericExpressionResolver.CompileExpression(Tokens).HasErrored(out var error2, out var expression))
         {
             return error2;

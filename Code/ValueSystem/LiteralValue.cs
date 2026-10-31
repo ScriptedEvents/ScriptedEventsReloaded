@@ -45,7 +45,8 @@ public abstract class LiteralValue : Value
 
     public override string ToString()
     {
-        return $"{StringRep} ({FriendlyName})";
+        // The instance's own name (for example "text value"), not the shared "literal value".
+        return $"{StringRep} ({GetFriendlyName(GetType())})";
     }
 
     public override int HashCode => Value.GetHashCode();

@@ -6,6 +6,7 @@ using SER.Code.Helpers.ResultSystem;
 using SER.Code.TokenSystem.Tokens;
 using SER.Code.TokenSystem.Tokens.VariableTokens;
 using SER.Code.ValueSystem;
+using SER.Code.ValueSystem.Other;
 using SER.Code.VariableSystem.Bases;
 
 namespace SER.Code.ContextSystem.Contexts.VariableDefinition;
@@ -57,7 +58,35 @@ public abstract class VariableDefinitionContext<TVarToken, TValue, TVariable>(TV
     {
         if (!EqualSignSet) return $"Value for variable '{varToken.RawRep}' was not provided (missing equals sign).";
         if (Expression is null) return $"Value for variable '{varToken.RawRep}' was not provided.";
-        return Expression.VerifyCurrentState();
+        if (Expression.VerifyCurrentState().HasErrored(out var error)) return error;
+
+        // When the value's kind is already known, a mismatch such as '@x = 5' is reported when the script loads.
+        TypeOfValue possibleValues;
+        try
+        {
+            possibleValues = Expression.PossibleValues;
+        }
+        catch (InternalSerException)
+        {
+            return true;
+        }
+
+        if (possibleValues.AreKnown(out var types)
+            && types.Length > 0
+            && types.All(type => !typeof(TValue).IsAssignableFrom(type) && !type.IsAssignableFrom(typeof(TValue))))
+        {
+            return $"'{varToken.RawRep}' can only hold {DescribeKind(typeof(TValue))}, but this gives a {possibleValues}.";
+        }
+
+        return true;
+    }
+
+    private static string DescribeKind(Type valueType)
+    {
+        if (typeof(PlayerValue).IsAssignableFrom(valueType)) return "players";
+        if (typeof(CollectionValue).IsAssignableFrom(valueType)) return "collections";
+        if (typeof(ReferenceValue).IsAssignableFrom(valueType)) return "references";
+        return "text, numbers and other simple values";
     }
 
     protected override IEnumerator<float> Execute()

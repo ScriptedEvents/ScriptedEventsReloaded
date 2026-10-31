@@ -185,14 +185,17 @@ public static class Contexter
                 break;
             }
 
-            if (endLineContexting)
-            {
-                break;
-            }
-
             if (token is CommentToken)
             {
                 return context;
+            }
+
+            if (endLineContexting)
+            {
+                // A flag line's remaining words are read by the flag itself.
+                if (context is FlagContext) break;
+
+                return rs + LeftoverTokenError(token, context);
             }
 
             if (HandleCurrentContext(token, context, out endLineContexting).HasErrored(out var errorMsg))
@@ -200,6 +203,17 @@ public static class Contexter
         }
 
         return context;
+    }
+
+    private static string LeftoverTokenError(BaseToken token, RunnableContext context)
+    {
+        var error = $"'{token.RawRep}' is not expected here, because {context.FriendlyName} does not take any more values.";
+        if (context is FuncStatement)
+        {
+            error += " To give the function values, write 'with' before them, for example: func $Add with $a $b";
+        }
+
+        return error;
     }
 
     private static bool AttemptsInlineWithKeyword(BaseToken token, Context currentContext)

@@ -17,13 +17,24 @@ public class PropertyAccess(BaseToken initialToken, IValueToken root)
 
     public int PropertyCount => _propertyNames.Count;
 
+    private bool _lastWasArrow;
+
     public TryAddTokenRes TryAddToken(BaseToken token)
     {
         if (token is SymbolToken { IsArrow: true })
         {
+            if (_lastWasArrow)
+            {
+                return TryAddTokenRes.Error(
+                    $"'{ExprRepr} {token.RawRep}' has two '{token.RawRep}' in a row. Write a property name after each '{token.RawRep}'.");
+            }
+
+            _lastWasArrow = true;
             ExprRepr += $" {token.RawRep}";
             return TryAddTokenRes.Continue();
         }
+
+        _lastWasArrow = false;
 
         // type verification
         if (PossibleValues.AreKnown(out var types))

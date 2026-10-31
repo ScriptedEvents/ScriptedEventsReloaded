@@ -27,7 +27,7 @@ public abstract class Variable : IVariableRepr
         return value switch
         {
             // Preserve the runtime value category when cloning variables.
-            LiteralValue lit     => new LiteralVariable(name, lit is DynamicTextValue t ? new StaticTextValue(t.StringRep) : lit),
+            LiteralValue lit     => new LiteralVariable(name, (LiteralValue)Value.Snapshot(lit)),
             CollectionValue coll => new CollectionVariable(name, coll),
             PlayerValue plr      => new PlayerVariable(name, plr),
             ReferenceValue @ref  => new ReferenceVariable(name, @ref),

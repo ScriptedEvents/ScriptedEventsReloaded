@@ -18,6 +18,7 @@ public class ValueArgument<T>(string name) : Argument(name) where T : Value
             return $"Value '{token.RawRep}' cannot represent {InputDescription}";
         }
 
-        return new(get);
+        // Text with {} is filled in now, so a stored value does not keep changing with its variables.
+        return new(() => get().OnSuccess(value => Value.Snapshot(value) is T snapshot ? snapshot : value));
     }
 }

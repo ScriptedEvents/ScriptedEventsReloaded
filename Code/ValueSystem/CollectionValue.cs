@@ -36,12 +36,8 @@ public class CollectionValue(IEnumerable value) : Value, IValueWithProperties, I
                     }
                 }
 
-                if (commonBase == null || commonBase == typeof(Value) || commonBase == typeof(object))
-                {
-                    throw new CustomScriptRuntimeError("Collection was detected with mixed types.");
-                }
-
-                StoredTypes = commonBase;
+                // A collection can hold any mix of values. Without a closer common type, it holds "values".
+                StoredTypes = commonBase is null || commonBase == typeof(object) ? typeof(Value) : commonBase;
             }
             else
             {
@@ -53,10 +49,9 @@ public class CollectionValue(IEnumerable value) : Value, IValueWithProperties, I
     } = null!;
 
     /// <summary>
-    /// The type of values inside the collection.
+    /// The closest type shared by every value inside the collection (<see cref="Value"/> for a mix of kinds).
     /// Returns null if the collection is empty.
     /// </summary>
-    /// <exception cref="ScriptRuntimeError">Collection has mixed types</exception>
     public Type? StoredTypes
     {
         get
@@ -81,12 +76,7 @@ public class CollectionValue(IEnumerable value) : Value, IValueWithProperties, I
                 }
             }
 
-            if (commonBase == null || commonBase == typeof(Value) || commonBase == typeof(object))
-            {
-                throw new CustomScriptRuntimeError("Collection was detected with mixed types.");
-            }
-
-            return field = commonBase;
+            return field = commonBase is null || commonBase == typeof(object) ? typeof(Value) : commonBase;
         }
         private set;
     }
@@ -139,21 +129,13 @@ public class CollectionValue(IEnumerable value) : Value, IValueWithProperties, I
         }
     }
 
+    /// <remarks>
+    /// Collections can hold values of different kinds, for example text and numbers together.
+    /// </remarks>
     public static CollectionValue Insert(CollectionValue collection, Value value)
     {
-        if (collection.StoredTypes is not { } type)
-        {
-            return new CollectionValue(new[] { value });
-        }
-        
-        if (type.IsInstanceOfType(value))
-        {
-            return new CollectionValue(collection.CastedValues.Append(value));
-        }
-
-        throw new CustomScriptRuntimeError(
-            $"Inserted value '{value}' has to be the same type as the collection ({GetFriendlyName(type)})."
-        );
+        // Text with {} is stored as it reads right now, so the stored item does not change later.
+        return new CollectionValue(collection.CastedValues.Append(Snapshot(value)));
     }
     public CollectionValue Insert(Value val) => Insert(this, val);
 
@@ -162,14 +144,9 @@ public class CollectionValue(IEnumerable value) : Value, IValueWithProperties, I
     /// </summary>
     public static CollectionValue Remove(CollectionValue collection, Value value, int amountToRemove = -1)
     {
-        if (collection.StoredTypes is not { } type)
+        if (collection.StoredTypes is null)
         {
             throw new CustomScriptRuntimeError("Collection is empty");
-        }
-        
-        if (!type.IsInstanceOfType(value))
-        {
-            throw new CustomScriptRuntimeError($"Value {value.FriendlyName} has to be the same type as the collection ({GetFriendlyName(type)}).");
         }
 
         var values = collection.CastedValues.ToList();
@@ -201,34 +178,13 @@ public class CollectionValue(IEnumerable value) : Value, IValueWithProperties, I
 
     public static CollectionValue operator +(CollectionValue lhs, CollectionValue rhs)
     {
-        // An empty collection has no type yet, so it can be joined with any collection.
-        if (lhs.StoredTypes is not null && rhs.StoredTypes is not null && lhs.StoredTypes != rhs.StoredTypes)
-        {
-            throw new CustomScriptRuntimeError(
-                $"Both collections have to be of same type. " +
-                $"Provided types: {GetFriendlyName(lhs.StoredTypes)} and {GetFriendlyName(rhs.StoredTypes)}"
-            );
-        }
-
+        // Collections can hold values of different kinds, so any two collections can be joined.
         return new CollectionValue(lhs.CastedValues.Concat(rhs.CastedValues));
     }
 
     public static CollectionValue operator -(CollectionValue lhs, CollectionValue rhs)
     {
-        // Nothing to remove from, or nothing to remove.
-        if (lhs.StoredTypes is null || rhs.StoredTypes is null)
-        {
-            return new CollectionValue(lhs.CastedValues);
-        }
-
-        if (lhs.StoredTypes != rhs.StoredTypes)
-        {
-            throw new CustomScriptRuntimeError(
-                $"Both collections have to be of same type. " +
-                $"Provided types: {GetFriendlyName(lhs.StoredTypes)} and {GetFriendlyName(rhs.StoredTypes)}"
-            );
-        }
-
+        // Values of other kinds simply never match, so they are never removed.
         return new CollectionValue(lhs.CastedValues.Where(val => !rhs.CastedValues.Contains(val)));
     }
 

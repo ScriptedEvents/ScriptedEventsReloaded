@@ -52,12 +52,19 @@ public class IntArgument : Argument
 
     private TryGet<int> VerifyRange(NumberValue value)
     {
+        // Checked before converting: a number outside the int range cannot be converted at all.
+        if (value.Value > int.MaxValue || value.Value < int.MinValue)
+            return $"{value.StringRep} is too big for a whole number. Use a number between {int.MinValue} and {int.MaxValue}.";
+
+        if (value.Value != decimal.Truncate(value.Value))
+            return $"{value.StringRep} is not a whole number. Use '-> round' or '-> floor' to make it whole.";
+
         var result = (int)value.Value;
         if (result < _minValue)
-            return $"Value {value} is lower than allowed minimum value {_minValue}.";
+            return $"Value {value.StringRep} is lower than the allowed minimum {_minValue}.";
 
         if (result > _maxValue)
-            return $"Value {value} is higher than allowed maximum value {_maxValue}.";
+            return $"Value {value.StringRep} is higher than the allowed maximum {_maxValue}.";
 
         return result;
     }

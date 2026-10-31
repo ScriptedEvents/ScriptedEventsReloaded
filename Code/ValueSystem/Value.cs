@@ -141,6 +141,19 @@ public abstract class Value : IEquatable<Value>
         }
     }
 
+    /// <summary>
+    ///     Returns a copy of text with {} in it that no longer changes. Other values are returned unchanged.
+    /// </summary>
+    /// <remarks>
+    ///     Text with {} is filled in every time it is read. Anything that keeps a value for later (variables,
+    ///     collections, dictionaries, returned values) must store the text as it is right now; otherwise it
+    ///     keeps changing with its variables and shows [ERROR] once they are gone.
+    /// </remarks>
+    public static Value Snapshot(Value value)
+    {
+        return value is DynamicTextValue text ? new StaticTextValue(text.StringRep) : value;
+    }
+
     public static Dictionary<string, IValueWithProperties.PropInfo>? GetPropertiesOfValue(Type t)
     {
         if (!typeof(IValueWithProperties).IsAssignableFrom(t)) return null;

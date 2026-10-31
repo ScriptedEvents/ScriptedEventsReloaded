@@ -28,7 +28,7 @@ public class RemoteAdminExecutor : ScriptExecutor, IPlayerExecutor
         Sender.Print(
             $"<color=red>[ERROR]</color> " +
             $"[Script {scr.Name}] " +
-            $"[{(scr.CurrentLine == 0 ? "Compile error" : $"Line {scr.CurrentLine}")}] " +
+            $"[{scr.ProblemLocation}] " +
             $"{content}");
     }
 }

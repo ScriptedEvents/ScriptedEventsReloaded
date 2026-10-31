@@ -55,6 +55,10 @@ public class EphmKeyword : YieldingContext, IKeywordContext
 
     protected override IEnumerator<float> Execute()
     {
+        // A variable with the same name that already exists is put back when the ephemeral one is removed.
+        var hidden = Script.LocalVariables.FirstOrDefault(variable =>
+            variable.Prefix == _variableToken!.Prefix && variable.Name == _variableToken.Name);
+
         using var definitionEnumerator = _variableContext.Run();
         while (definitionEnumerator.MoveNext()) yield return definitionEnumerator.Current;
 
@@ -63,6 +67,6 @@ public class EphmKeyword : YieldingContext, IKeywordContext
             throw new ExecutionInvariantException();
         }
 
-        ParentContext?.MarkVariableAsEphemeral(_variableContext.DefinedVariable);
+        ParentContext?.MarkVariableAsEphemeral(_variableContext.DefinedVariable, hidden);
     }
 }

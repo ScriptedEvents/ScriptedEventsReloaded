@@ -76,16 +76,20 @@ public class ValueExpressionContext : AdditionalContext
             goto try_add_token;
         }
 
-        if (token is not SymbolToken symbol)
+        _handler = token switch
+        {
+            SymbolToken { IsArrow: true } => new ValuePropertyHandler(_initial, (IValueToken)_initial),
+            SymbolToken => new NumericExpressionValueHandler(_initial),
+            // The word operators mean the same as their symbols ('is' is '=='), so they can start a condition too.
+            { RawRep: "is" or "isnt" or "isn't" or "isnot" or "and" or "or" } =>
+                new NumericExpressionValueHandler(_initial),
+            _ => null
+        };
+
+        if (_handler is null)
         {
             return TryAddTokenRes.Error($"{token} is not a valid way to get a value with {_initial}");
         }
-
-        _handler = symbol switch
-        {
-            { IsArrow: false } => new NumericExpressionValueHandler(_initial),
-            { IsArrow: true } => new ValuePropertyHandler(_initial, (IValueToken)_initial)
-        };
 
         try_add_token:
         return _handler.TryAddToken(token);
@@ -94,6 +98,13 @@ public class ValueExpressionContext : AdditionalContext
     public override Result VerifyCurrentState()
     {
         if (_error is not null) return _error;
+
+        // A value that is only math in parentheses, such as '$x = (1 +)', is checked when the script loads too.
+        if (_handler is null && _initial is ParenthesesToken { CompileError: { } parenthesesError })
+        {
+            return parenthesesError;
+        }
+
         if (_handler is null) return true;
         return _handler.VerifyCurrentState();
     }
@@ -308,10 +319,10 @@ public class FunctionCallHandler(Script scr) : ValueExpressionContext.Handler
 
     public override Result VerifyCurrentState()
     {
-        return Result.Assert(
-            _func is not null,
-            "Function to run was not provided."
-        );
+        if (_func is null) return "Function to run was not provided.";
+
+        // The call gives a value here (for example '$x = run $F'), so the function must return one.
+        return FuncStatement.VerifyCall(_func, _providedValues.Count, resultIsUsed: true);
     }
 
     public override IEnumerator<float> Run()

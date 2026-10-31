@@ -25,7 +25,8 @@ public class ServerConsoleExecutor : ScriptExecutor
     {
         if (scr.CurrentLine == 0)
         {
-            Log.CompileError(scr.Name, content);
+            // Not always a compile error: SER may also have refused to start the script.
+            Logger.Raw($"[Script '{scr.Name}'] [{scr.ProblemLocation}] {content}", ConsoleColor.Red);
         }
         else
         {

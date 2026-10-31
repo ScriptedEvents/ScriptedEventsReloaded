@@ -1,3 +1,4 @@
+using MEC;
 using SER.Code.ContextSystem.BaseContexts;
 using SER.Code.ContextSystem.Structures;
 using SER.Code.Exceptions;
@@ -68,7 +69,7 @@ public class WhileLoop : LoopContextWithSingleIterationVariable<NumberValue>
         while (GetExpressionResult())
         {
             var body = new BodyRun();
-            SetVariable(++iteration);
+            var binding = SetVariable(++iteration);
             try
             {
                 using var coro = RunChildren(body);
@@ -79,14 +80,18 @@ public class WhileLoop : LoopContextWithSingleIterationVariable<NumberValue>
             }
             finally
             {
-                RemoveVariable();
+                RemoveVariable(binding);
             }
             if (EndsLoop(body)) break;
+            if (ShouldPauseAfterPass()) yield return Timing.WaitForOneFrame;
         }
     }
 
     private bool GetExpressionResult()
     {
+        // The condition is checked again after the body ran, so errors must point at the 'while' line.
+        if (LineNum.HasValue) Script.CurrentLine = LineNum.Value;
+
         if (_expression.Evaluate().HasErrored(out var error, out var objResult))
         {
             throw new ScriptRuntimeError(this, error);

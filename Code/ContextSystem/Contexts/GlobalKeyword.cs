@@ -56,11 +56,19 @@ public class GlobalKeyword : YieldingContext, IKeywordContext
         using var definitionEnumerator = _variableContext.Run();
         while (definitionEnumerator.MoveNext()) yield return definitionEnumerator.Current;
 
-        if (_variableContext.DefinedVariable is null)
+        if (_variableContext.DefinedVariable is not { } variable)
         {
             throw new ExecutionInvariantException();
         }
 
-        VariableIndex.AddGlobalVariable(_variableContext.DefinedVariable);
+        // A local and a global variable with the same name cannot both exist: reading the name would be ambiguous.
+        if (Script.LocalVariables.Any(local => local.Prefix == variable.Prefix && local.Name == variable.Name))
+        {
+            throw new ScriptRuntimeError(this,
+                $"This script already has a local variable '{variable}'. " +
+                "Use a different name for the global variable, or delete the local one first.");
+        }
+
+        VariableIndex.AddGlobalVariable(variable);
     }
 }

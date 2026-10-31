@@ -1,6 +1,7 @@
 using SER.Code.ContextSystem.Interfaces;
 using SER.Code.ContextSystem.Structures;
 using SER.Code.Helpers;
+using SER.Code.ScriptSystem;
 
 namespace SER.Code.ContextSystem.BaseContexts;
 
@@ -36,6 +37,20 @@ public abstract class LoopContext : StatementContext, IKeywordContext
                 ParentContext?.SendControlMessage(msg);
                 break;
         }
+    }
+
+    /// <summary>
+    ///     Call after every pass of the loop. Stops the script with an error when the loop has kept the server
+    ///     busy for several seconds without a wait, and returns true when the loop should pause for one frame
+    ///     because SafeScripts is on and the loop has not paused for a while.
+    /// </summary>
+    /// <remarks>
+    ///     The pause is not taken on every pass: a short loop such as 'repeat 100' over players still finishes
+    ///     in the same frame, as it always has.
+    /// </remarks>
+    protected bool ShouldPauseAfterPass()
+    {
+        return ScriptSafety.AfterLoopPass(Script, this);
     }
 
     /// <summary>

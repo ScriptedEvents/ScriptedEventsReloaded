@@ -74,6 +74,16 @@ public static class BetterCoros
                     }
                 }
 
+                // A script step can start another script, which MEC runs right away on the same stack.
+                // Stop a chain of scripts starting each other before it overflows the stack.
+                if (ScriptSafety.TryEnterScriptStep() is { } nestingError)
+                {
+                    var safetyStop = new ScriptSafetyStop(nestingError);
+                    onException?.Invoke(safetyStop);
+                    scr?.Error(safetyStop.Message);
+                    yield break;
+                }
+
                 try
                 {
                     if (!routine.MoveNext()) yield break;
@@ -103,6 +113,10 @@ public static class BetterCoros
                 {
                     ReportInternalError(ex, scr, onException);
                     yield break;
+                }
+                finally
+                {
+                    ScriptSafety.ExitScriptStep();
                 }
 
                 if (scr?.Killed is true)

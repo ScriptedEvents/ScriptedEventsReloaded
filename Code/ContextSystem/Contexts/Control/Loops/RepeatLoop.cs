@@ -1,3 +1,4 @@
+using MEC;
 using SER.Code.ContextSystem.BaseContexts;
 using SER.Code.ContextSystem.Structures;
 using SER.Code.Exceptions;
@@ -56,10 +57,21 @@ public class RepeatLoop : LoopContextWithSingleIterationVariable<NumberValue>
 
             if (value.Value < 0)
             {
-                return $"Value '{value}' cannot be negative.";
+                return $"'repeat' cannot run a negative number of times ({value.StringRep}).";
             }
 
-            return (uint)value.Value;
+            if (value.Value != decimal.Truncate(value.Value))
+            {
+                return $"'repeat' needs a whole number, but got {value.StringRep}. " +
+                       "Use '-> round' or '-> floor' to make it whole.";
+            }
+
+            if (value.Value > uint.MaxValue)
+            {
+                return $"'repeat' can run at most {uint.MaxValue} times, but got {value.StringRep}.";
+            }
+
+            return (ulong)value.Value;
         };
 
         return TryAddTokenRes.End();
@@ -86,7 +98,7 @@ public class RepeatLoop : LoopContextWithSingleIterationVariable<NumberValue>
         for (ulong i = 0; i < val; i++)
         {
             var body = new BodyRun();
-            SetVariable(i + 1);
+            var binding = SetVariable(i + 1);
             try
             {
                 using var coro = RunChildren(body);
@@ -97,9 +109,10 @@ public class RepeatLoop : LoopContextWithSingleIterationVariable<NumberValue>
             }
             finally
             {
-                RemoveVariable();
+                RemoveVariable(binding);
             }
             if (EndsLoop(body)) break;
+            if (ShouldPauseAfterPass()) yield return Timing.WaitForOneFrame;
         }
     }
 }

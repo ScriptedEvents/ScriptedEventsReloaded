@@ -1,3 +1,4 @@
+using MEC;
 using SER.Code.ContextSystem.BaseContexts;
 using SER.Code.ContextSystem.Interfaces;
 using SER.Code.ContextSystem.Structures;
@@ -48,7 +49,7 @@ public class ForeverLoop : LoopContextWithSingleIterationVariable<NumberValue>, 
         while (true)
         {
             var body = new BodyRun();
-            SetVariable(++iteration);
+            var binding = SetVariable(++iteration);
             try
             {
                 using var coro = RunChildren(body);
@@ -59,10 +60,11 @@ public class ForeverLoop : LoopContextWithSingleIterationVariable<NumberValue>, 
             }
             finally
             {
-                RemoveVariable();
+                RemoveVariable(binding);
             }
 
             if (EndsLoop(body)) break;
+            if (ShouldPauseAfterPass()) yield return Timing.WaitForOneFrame;
         }
     }
 }

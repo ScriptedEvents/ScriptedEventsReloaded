@@ -29,7 +29,7 @@ public class PlayerConsoleExecutor : ScriptExecutor, IPlayerExecutor
         Sender.gameConsoleTransmission.SendToClient(
             $"[ERROR] " +
             $"[Script {scr.Name}] " +
-            $"[{(scr.CurrentLine == 0 ? "Compile error" : $"Line {scr.CurrentLine}")}] " +
+            $"[{scr.ProblemLocation}] " +
             $"{content}",
             "red"
         );

@@ -18,9 +18,21 @@ public class TextArgument(string name, bool allowsSpaces = true) : Argument(name
     {
         if (token.BestTextRepr().IsStatic(out var value, out var func))
         {
-            return value.AsSuccess();
+            return Verify(value);
         }
 
-        return new(() => func().AsSuccess());
+        return new(() => Verify(func()));
+    }
+
+    private TryGet<string> Verify(string value)
+    {
+        // For example a vote option or a role id, which players or other scripts have to type as one word.
+        if (!allowsSpaces && value.Any(char.IsWhiteSpace))
+        {
+            return TryGet<string>.Error(
+                $"'{value}' cannot contain spaces. Use one word, for example with '_' instead of spaces.");
+        }
+
+        return TryGet<string>.Success(value);
     }
 }

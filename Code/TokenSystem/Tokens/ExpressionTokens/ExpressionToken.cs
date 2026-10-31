@@ -33,6 +33,16 @@ public class ExpressionToken : BaseToken, IValueToken
             return new Error($"Expression '{collection.Value}' is empty.");
         }
 
+        // Braces are read before the script's functions are known, and their value is read in one go,
+        // so a function (which may wait) cannot run here.
+        if (tokens[0] is RunFunctionToken)
+        {
+            return new Error(
+                "Functions cannot be called inside {} or inside text. " +
+                "Run the function on its own line and store the result in a variable first, " +
+                "for example: $result = run $MyFunction");
+        }
+
         _context = new ValueExpressionContext(tokens[0], false)
         {
             Script = scr

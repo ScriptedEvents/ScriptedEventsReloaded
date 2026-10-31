@@ -42,8 +42,8 @@ public class FloatArgument : Argument
 
     private string FormatNum(double? number)
     {
-        if (!_preferPercent) return number!.Value.ToString();
-        return $"{number!.Value * 100}%";
+        if (!_preferPercent) return NumberValue.Format((decimal)number!.Value);
+        return $"{NumberValue.Format((decimal)(number!.Value * 100))}%";
     }
 
     [UsedImplicitly]
@@ -65,11 +65,12 @@ public class FloatArgument : Argument
     private TryGet<float> VerifyRange(NumberValue value)
     {
         var result = (float)value.Value;
+        var shown = _preferPercent ? $"{NumberValue.Format(value.Value * 100)}%" : value.StringRep;
         if (result < _minValue)
-            return $"Value {value} is lower than allowed minimum value {_minValue}.";
+            return $"Value {shown} is lower than the allowed minimum {FormatNum(_minValue)}.";
 
         if (result > _maxValue)
-            return $"Value {value} is higher than allowed maximum value {_maxValue}.";
+            return $"Value {shown} is higher than the allowed maximum {FormatNum(_maxValue)}.";
 
         return result;
     }

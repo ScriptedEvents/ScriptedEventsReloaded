@@ -28,10 +28,18 @@ public interface IValueWithProperties
         public override Func<TIn, Value> Func => handler;
         protected virtual Func<object, object>? Translator => null;
 
+        /// <summary>
+        ///     Explains why a value cannot be used with this property, in words a script author can act on.
+        /// </summary>
+        protected virtual string? DescribeWrongInput(object obj) => null;
+
         public override TryGet<Value> GetValue(object obj)
         {
             if (Translator is not null) obj = Translator(obj);
-            if (obj is not TIn inObj) return $"Provided value is not of type {typeof(TIn).AccurateName}";
+            if (obj is not TIn inObj)
+            {
+                return DescribeWrongInput(obj) ?? $"Provided value is not of type {typeof(TIn).AccurateName}";
+            }
             try
             {
                 return handler(inObj);

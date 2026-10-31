@@ -15,7 +15,9 @@ public class AnyValueArgument(string name) : Argument(name)
     {
         if (token is IValueToken valToken)
         {
-            return new(valToken.Value);
+            // Methods with this argument usually store the value (collections, dictionaries, player data),
+            // so text with {} is filled in now instead of changing every time it is read later.
+            return new(() => valToken.Value().OnSuccess(value => Value.Snapshot(value)));
         }
 
         return $"Value '{token.RawRep}' does not represent any kind of value";

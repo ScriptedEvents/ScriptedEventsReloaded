@@ -3,7 +3,9 @@ using SER.Code.ContextSystem.Interfaces;
 using SER.Code.ContextSystem.Structures;
 using SER.Code.Exceptions;
 using SER.Code.Helpers.ResultSystem;
+using SER.Code.ScriptSystem.Structures;
 using SER.Code.TokenSystem.Tokens;
+using SER.Code.ValueSystem;
 
 namespace SER.Code.ContextSystem.Contexts.Control;
 
@@ -22,7 +24,7 @@ public class ReturnKeyword : YieldingContext, IKeywordContext
     public string Example =>
         """
         func $IsAdult with $age
-            return age >= 18
+            return $age >= 18
         end
 
         $adult = run $IsAdult 16
@@ -43,10 +45,26 @@ public class ReturnKeyword : YieldingContext, IKeywordContext
         return TryAddTokenRes.Continue();
     }
 
+    // True when this 'return' is not inside a function, but in the body of a function run as a callback.
+    private bool _endsScript;
+
     public override Result VerifyCurrentState()
     {
-        if (_expression is not null) return _expression.VerifyCurrentState();
-        return "Return value was not provided.";
+        if (_expression is null) return "Return value was not provided.";
+        if (_expression.VerifyCurrentState().HasErrored(out var error)) return error;
+
+        for (var parent = ParentContext; parent is not null; parent = parent.ParentContext)
+        {
+            if (parent is FuncStatement) return true;
+        }
+
+        if (Script.IsFunctionBody)
+        {
+            _endsScript = true;
+            return true;
+        }
+
+        return "'return' only works inside a function. To end the script early, use 'stop'.";
     }
 
     protected override IEnumerator<float> Execute()
@@ -59,6 +77,9 @@ public class ReturnKeyword : YieldingContext, IKeywordContext
             throw new ScriptRuntimeError(this, error);
         }
 
-        ParentContext?.SendControlMessage(new Return(value));
+        if (_endsScript) throw new StopScript();
+
+        // Text with {} must be filled in now: the function's own variables are removed before the caller reads it.
+        ParentContext?.SendControlMessage(new Return(Value.Snapshot(value)));
     }
 }

@@ -19,6 +19,14 @@ public abstract class ScriptExecutor
     {
         if (!CommandEvents.UsedCommandTypes.TryGetValue(sender, out var type))
         {
+            // Never give a real player server-console rights: that would skip custom command
+            // permission, rank, cooldown and use-limit checks.
+            if (sender is PlayerCommandSender unknownPlayerSender)
+            {
+                Logger.Warn("A player sent a command, but its source is unknown. Treating it as Remote Admin.");
+                return new RemoteAdminExecutor { Sender = unknownPlayerSender };
+            }
+
             Logger.Warn("A command was sent, but cannot infer the command type used. Switching to server.");
             return ServerConsoleExecutor.Instance;
         }

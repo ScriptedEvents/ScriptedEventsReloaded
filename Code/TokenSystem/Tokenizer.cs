@@ -32,18 +32,18 @@ public static class Tokenizer
         typeof(RunFunctionToken),
         typeof(AllToken)
     ];
-    
+
     public static readonly Type[] OrderedImportanceTokensFromCollectionSlices =
     [
         typeof(ExpressionToken),
         typeof(ParenthesesToken),
         typeof(TextToken)
     ];
-    
+
     public static Line[] GetInfoFromMultipleLines(string content, uint firstLineNumber = 1)
     {
         List<Line> outList = [];
-        
+
         var lines = content.Split(["\r\n", "\n", "\r"], StringSplitOptions.None);
         for (uint index = 0; index < lines.Length; index++)
         {
@@ -53,7 +53,7 @@ public static class Tokenizer
                 RawRepresentation = line,
                 LineNumber = firstLineNumber + index
             };
-            
+
             outList.Add(info);
         }
 
@@ -66,11 +66,11 @@ public static class Tokenizer
         {
             return err;
         }
-        
+
         line.Slices = slices.ToArray();
         return true;
     }
-    
+
     /// <summary>
     /// Decides the line if it's collection slice or single slice.
     /// </summary>
@@ -80,8 +80,15 @@ public static class Tokenizer
     {
         List<Slice> outList = [];
         Slice? currentSlice = null;
-        foreach (char currentChar in line)
+        var sliceStart = 0;
+        var plainTildeBraceAt = -1;
+        var index = 0;
+
+        // Runs again from a value's start when that value has to be read a second way (see the end of the loop).
+        read_line:
+        for (; index < line.Length; index++)
         {
+            var currentChar = line[index];
             if (currentSlice is null)
             {
                 if (char.IsWhiteSpace(currentChar))
@@ -89,10 +96,25 @@ public static class Tokenizer
                     continue;
                 }
 
-                currentSlice = CollectionSlice.CollectionStarters.Contains(currentChar) 
-                    ? new CollectionSlice(currentChar) 
+                // "# " (or a lone "#" at the end) starts a comment that takes the rest of the line,
+                // so quotes or brackets written in the comment are not read as unfinished values.
+                if (currentChar == '#' && (index + 1 == line.Length || char.IsWhiteSpace(line[index + 1])))
+                {
+                    var comment = new CommentSlice(currentChar);
+                    for (index++; index < line.Length; index++)
+                    {
+                        comment.CanContinueAfterAdd(line[index]);
+                    }
+
+                    outList.Add(comment);
+                    break;
+                }
+
+                sliceStart = index;
+                currentSlice = CollectionSlice.CollectionStarters.Contains(currentChar)
+                    ? new CollectionSlice(currentChar, tildeBraceIsPlain: index == plainTildeBraceAt)
                     : new SingleSlice(currentChar);
-                
+
                 continue;
             }
 
@@ -105,7 +127,7 @@ public static class Tokenizer
             {
                 return error;
             }
-            
+
             outList.Add(currentSlice);
             currentSlice = null;
         }
@@ -114,9 +136,19 @@ public static class Tokenizer
         {
             if (currentSlice.VerifyState().HasErrored(out var error))
             {
+                // "Press ~{ to open": the '~{' was read as the start of a ~{...} block that never closed.
+                // Read the value again with '~{' as a plain '{'.
+                if (currentSlice is CollectionSlice { HasTildeBrace: true, TildeBraceIsPlain: false })
+                {
+                    plainTildeBraceAt = sliceStart;
+                    index = sliceStart;
+                    currentSlice = null;
+                    goto read_line;
+                }
+
                 return error;
             }
-            
+
             outList.Add(currentSlice);
         }
 
@@ -154,19 +186,19 @@ public static class Tokenizer
             {
                 return $"Value '{slice.RawRep}' is invalid.".AsError() + error.AsError();
             }
-            
+
             outList.Add(token);
         }
-        
+
         return outList.ToArray();
     }
 
     public static TryGet<BaseToken> GetTokenFromSlice(Slice slice, Script? scr, uint? lineNum)
     {
-        var tokenCollection = slice is CollectionSlice 
-            ? OrderedImportanceTokensFromCollectionSlices 
+        var tokenCollection = slice is CollectionSlice
+            ? OrderedImportanceTokensFromCollectionSlices
             : OrderedImportanceTokensFromSingleSlices;
-        
+
         foreach (var tokenType in tokenCollection)
         {
             var token = tokenType.CreateInstance<BaseToken>();
@@ -201,7 +233,7 @@ public static class Tokenizer
         {
             return $"Value '{str}' contains multiple slices.";
         }
-        
+
         return GetTokenFromSlice(materializedSlices[0], scr, lineNum);
     }
 }

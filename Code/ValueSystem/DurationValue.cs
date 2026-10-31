@@ -46,7 +46,7 @@ public class DurationValue(TimeSpan value) : LiteralValue<TimeSpan>(value), IVal
 
             if (Value.Milliseconds > 0)
             {
-                sb.Append($"{Value.Milliseconds:D3}ms ");
+                sb.Append($"{Value.Milliseconds}ms ");
             }
 
             if (sb.Length == 0)

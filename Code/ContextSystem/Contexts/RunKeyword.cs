@@ -56,10 +56,10 @@ public class RunKeyword : YieldingContext, IMayReturnValueContext
 
     public override Result VerifyCurrentState()
     {
-        return Result.Assert(
-            _functionDefinitionContext != null,
-            "Function name was not provided."
-        );
+        if (_functionDefinitionContext is null) return "Function name was not provided.";
+
+        // A 'run' used to give a value (for example '$x = run $F') is checked by the value expression instead.
+        return FuncStatement.VerifyCall(_functionDefinitionContext, _providedValues.Count, resultIsUsed: false);
     }
 
     protected override IEnumerator<float> Execute()

@@ -7,8 +7,16 @@ namespace SER.Code.ContextSystem.BaseContexts;
 public abstract class StatementContext : YieldingContext
 {
     public readonly List<RunnableContext> Children = [];
-    public readonly HashSet<Variable> EphemeralVariables = [];
     public uint? EndLine;
+
+    // Ephemeral variables created while no body run was active. Normally they belong to the body run.
+    private readonly List<EphemeralEntry> _unownedEphemerals = [];
+
+    /// <summary>
+    ///     An ephemeral variable and the variable with the same name that it hid, which is put back when
+    ///     the ephemeral variable is removed.
+    /// </summary>
+    protected readonly record struct EphemeralEntry(Variable Added, Variable? Hidden);
 
     // The body run that is executing right now. A function can call itself, so the same statement
     // can be in the middle of several runs at once. Each run keeps its own stop state, and only the
@@ -24,6 +32,11 @@ public abstract class StatementContext : YieldingContext
         ///     The control message ('continue', 'break' or 'return') that stopped this run early, if any.
         /// </summary>
         public ParentContextControlMessage? StoppedBy { get; set; }
+
+        /// <summary>
+        ///     Ephemeral variables created during this run, in the order they were created.
+        /// </summary>
+        public List<EphemeralEntry> Ephemerals { get; } = [];
     }
 
     public void SendControlMessage(ParentContextControlMessage msg)
@@ -100,7 +113,7 @@ public abstract class StatementContext : YieldingContext
         {
             // The yielding runner makes the run active again when it starts, and cleans up when it ends.
             _activeRun = previousRun;
-            if (!handedOff) WipeEphemeralVariables();
+            if (!handedOff) WipeEphemeralVariables(run.Ephemerals);
         }
     }
 
@@ -139,29 +152,41 @@ public abstract class StatementContext : YieldingContext
         {
             // Runs on normal completion, on errors, and when the run is abandoned early.
             _activeRun = previousRun;
-            WipeEphemeralVariables();
+            WipeEphemeralVariables(run.Ephemerals);
         }
     }
 
-    public void MarkVariableAsEphemeral(Variable variable)
+    /// <param name="variable">The ephemeral variable that was just created.</param>
+    /// <param name="hidden">The variable with the same name that existed before, which is put back afterward.</param>
+    public void MarkVariableAsEphemeral(Variable variable, Variable? hidden = null)
     {
-        EphemeralVariables.Add(variable);
+        // Kept per body run, so a function calling itself cannot remove the ephemeral variables of the outer call.
+        (_activeRun?.Ephemerals ?? _unownedEphemerals).Add(new EphemeralEntry(variable, hidden));
     }
 
-    protected void WipeEphemeralVariables()
+    private void WipeEphemeralVariables(List<EphemeralEntry> entries)
     {
-        if (EphemeralVariables.Count is 0) return;
+        if (entries.Count is 0) return;
 
-        foreach (var variable in EphemeralVariables)
+        // Undo in reverse order, so a name made ephemeral twice ends with its original variable.
+        for (var i = entries.Count - 1; i >= 0; i--)
         {
-            Script.RemoveLocalVariable(variable);
+            var (added, hidden) = entries[i];
+            if (hidden is not null)
+            {
+                Script.AddLocalVariable(hidden);
+            }
+            else
+            {
+                Script.RemoveLocalVariable(added);
+            }
         }
 
-        EphemeralVariables.Clear();
+        entries.Clear();
     }
 
     protected override void OnEndedExecution()
     {
-        WipeEphemeralVariables();
+        WipeEphemeralVariables(_unownedEphemerals);
     }
 }

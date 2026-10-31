@@ -74,7 +74,8 @@ public class OnErrorStatement : StatementContext, IStatementExtender, IKeywordCo
     public ContextArgument[] Arguments => [];
     public string Example =>
         """
-        &collection = Coll.Empty
+        # This collection is empty, so fetching its second value fails.
+        &collection = Coll.Create
         attempt
             Print {Coll.Fetch &collection 2}
             Print "This line is skipped after the error."

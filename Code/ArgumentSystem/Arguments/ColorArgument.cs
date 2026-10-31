@@ -16,7 +16,7 @@ public class ColorArgument(string name) : Argument(name)
     {
         if (!token.CanReturn<ColorValue>(out var func))
         {
-            return $"Value is not a {InputDescription}.";
+            return $"Value '{token.RawRep}' is not a color. Use the format RRGGBB or RRGGBBAA, for example ff0000.";
         }
 
         return new(() => func().OnSuccess(val => val.Value));

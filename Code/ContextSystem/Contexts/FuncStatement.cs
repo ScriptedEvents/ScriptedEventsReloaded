@@ -4,6 +4,7 @@ using SER.Code.ContextSystem.Structures;
 using SER.Code.Exceptions;
 using SER.Code.Extensions;
 using SER.Code.Helpers.ResultSystem;
+using SER.Code.ScriptSystem;
 using SER.Code.TokenSystem.Tokens;
 using SER.Code.TokenSystem.Tokens.VariableTokens;
 using SER.Code.ValueSystem;
@@ -86,6 +87,13 @@ public class FuncStatement :
             );
         }
 
+        if (Script.DefinedFunctions.TryGetValue(token.RawRep, out var existing))
+        {
+            return TryAddTokenRes.Error(
+                $"Function '{token.RawRep}' is already defined at line {existing.LineNum}. " +
+                "Give this function a different name.");
+        }
+
         FunctionName = token.RawRep;
         Script.DefineFunction(FunctionName, this);
         return TryAddTokenRes.End();
@@ -97,6 +105,31 @@ public class FuncStatement :
             !string.IsNullOrWhiteSpace(FunctionName),
             "Function name was not provided."
         );
+    }
+
+    /// <summary>
+    ///     Checks a call to <paramref name="func"/> when the script loads, so a wrong call is reported at its
+    ///     own line instead of failing later while the script runs.
+    /// </summary>
+    public static Result VerifyCall(FuncStatement func, int providedValues, bool resultIsUsed)
+    {
+        if (providedValues != func.ExpectedVariables.Length)
+        {
+            var expected = func.ExpectedVariables.Length == 0
+                ? "no values"
+                : $"{func.ExpectedVariables.Length} value(s): " +
+                  string.Join(" ", func.ExpectedVariables.Select(variable => variable.RawRepr));
+            return $"Function '{func.FunctionName}' expects {expected}, but {providedValues} were given.";
+        }
+
+        if (resultIsUsed && func.Returns is null)
+        {
+            return $"Function '{func.FunctionName}' does not return a value, so its result cannot be used. " +
+                   "To return a value, start the function's name with $, @, * or & (for example " +
+                   $"func ${func.FunctionName}) and use 'return'.";
+        }
+
+        return true;
     }
 
     public IEnumerator<float> RunProperly(params Value[] values)
@@ -141,6 +174,11 @@ public class FuncStatement :
         var hidden = new Variable?[parameters.Length];
         var added = 0;
         var body = new BodyRun();
+
+        // Stops runaway recursion with a clear error before it can overflow the stack and crash the server.
+        ScriptSafety.BeforeFunctionCall(Script, this, FunctionName);
+
+        IEnumerator<float>? coro = null;
         try
         {
             for (; added < parameters.Length; added++)
@@ -151,11 +189,16 @@ public class FuncStatement :
                 Script.AddLocalVariable(parameter);
             }
 
-            using var coro = RunChildren(body);
-            while (coro.MoveNext()) yield return coro.Current;
+            // Every step of the body counts as one function frame while it runs, so nested calls can be limited.
+            while (ScriptSafety.StepFunction(() => (coro ??= RunChildren(body)).MoveNext()))
+            {
+                yield return coro!.Current;
+            }
         }
         finally
         {
+            coro?.Dispose();
+
             // Undo in reverse order, so two parameters with the same name are restored correctly.
             for (var i = added - 1; i >= 0; i--)
             {

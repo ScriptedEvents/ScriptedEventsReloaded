@@ -3,6 +3,7 @@ using SER.Code.ContextSystem.Interfaces;
 using SER.Code.ContextSystem.Structures;
 using SER.Code.Exceptions;
 using SER.Code.Helpers.ResultSystem;
+using SER.Code.ScriptSystem;
 using SER.Code.TokenSystem.Tokens;
 
 namespace SER.Code.ContextSystem.Contexts.Control;
@@ -22,11 +23,10 @@ public class AttemptStatement : StatementContext, IExtendableStatement, IKeyword
     public ContextArgument[] Arguments => [];
     public string Example =>
         """
-        &collection = Coll.Empty
+        # This collection is empty, so fetching its second value fails.
+        &collection = Coll.Create
         attempt
             Print {Coll.Fetch &collection 2}
-        end
-
         # The error is handled by on_error when one is present.
         on_error with $message
             Print "Handled: {$message}"
@@ -87,5 +87,8 @@ public class AttemptStatement : StatementContext, IExtendableStatement, IKeyword
             yield return catchCoro.Current;
     }
 
-    internal static bool CanHandle(Exception exception) => exception is ScriptRuntimeError;
+    // A safety stop (a loop without a wait, a function that never stops calling itself) is not caught:
+    // catching it would only let the same mistake run again.
+    internal static bool CanHandle(Exception exception) =>
+        exception is ScriptRuntimeError and not ScriptSafetyStop;
 }

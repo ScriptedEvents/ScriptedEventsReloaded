@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Text.RegularExpressions;
 using SER.Code.ScriptSystem;
 using SER.Code.ValueSystem;
 
@@ -6,8 +7,23 @@ namespace SER.Code.TokenSystem.Tokens.ValueTokens;
 
 public class DurationToken : LiteralValueToken<DurationValue>
 {
+    // Clock-style times such as 5:00 or 00:00:05. Easy to misread: 5:00 would be five hours.
+    private static readonly Regex ClockForm = new(@"^[\d.]+:[\d.:]+$", RegexOptions.Compiled);
+
     protected override IParseResult InternalParse(Script scr)
     {
+        if (ClockForm.IsMatch(RawRep))
+        {
+            return new Error(
+                $"'{RawRep}' is not a duration SER can read. Write the time with a unit, for example 90s, 5m or 1h.");
+        }
+
+        var unitIndex = Array.FindIndex(RawRep.ToCharArray(), char.IsLetter);
+        if (unitIndex > 0 && NumberToken.CommaNumberError(RawRep[..unitIndex]) is not null)
+        {
+            return new Error($"'{RawRep}' is not a duration SER can read. Use a dot for decimals, for example 1.5s.");
+        }
+
         if (Parse(RawRep) is not {} timeSpan)
         {
             return new Ignore();
@@ -31,7 +47,7 @@ public class DurationToken : LiteralValueToken<DurationValue>
         }
 
         string numberString = string.Join("", value.Take(unitIndex).ToArray());
-        if (!double.TryParse(numberString, NumberStyles.Any, CultureInfo.InvariantCulture, out var valueAsDouble))
+        if (!double.TryParse(numberString, NumberToken.Styles, CultureInfo.InvariantCulture, out var valueAsDouble))
         {
             return null;
         }

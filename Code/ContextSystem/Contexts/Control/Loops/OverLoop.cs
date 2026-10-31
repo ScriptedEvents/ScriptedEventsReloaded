@@ -1,3 +1,4 @@
+using MEC;
 using SER.Code.ContextSystem.BaseContexts;
 using SER.Code.ContextSystem.Interfaces;
 using SER.Code.ContextSystem.Structures;
@@ -96,6 +97,24 @@ public class OverLoop : LoopContext, IAcceptOptionalVariableDefinitionsContext
             _mainErr + "Missing required arguments.");
     }
 
+    private Variable? FindLocal(VariableToken token)
+    {
+        return Script.LocalVariables.FirstOrDefault(variable =>
+            variable.Prefix == token.Prefix && variable.Name == token.Name);
+    }
+
+    private void Restore(Variable added, Variable? hidden)
+    {
+        if (hidden is not null)
+        {
+            Script.AddLocalVariable(hidden);
+        }
+        else
+        {
+            Script.RemoveLocalVariable(added);
+        }
+    }
+
     protected override IEnumerator<float> Execute()
     {
         if (_itemIterationValueToken is null) throw new CoreInvariantException();
@@ -122,10 +141,14 @@ public class OverLoop : LoopContext, IAcceptOptionalVariableDefinitionsContext
             var body = new BodyRun();
             Variable? itemVariable = null;
             Variable? indexVariable = null;
+            Variable? hiddenItem = null;
+            Variable? hiddenIndex = null;
             try
             {
+                // Variables with the same names that already exist are put back after each pass.
                 if (_itemIterationVariableToken is not null)
                 {
+                    hiddenItem = FindLocal(_itemIterationVariableToken);
                     var variable = Variable.Create(_itemIterationVariableToken.Name, value);
                     Script.AddLocalVariable(variable);
                     itemVariable = variable;
@@ -133,6 +156,7 @@ public class OverLoop : LoopContext, IAcceptOptionalVariableDefinitionsContext
 
                 if (_indexIterationVariableToken is not null)
                 {
+                    hiddenIndex = FindLocal(_indexIterationVariableToken);
                     var variable = Variable.Create(_indexIterationVariableToken.Name, new NumberValue(index + 1));
                     Script.AddLocalVariable(variable);
                     indexVariable = variable;
@@ -146,14 +170,17 @@ public class OverLoop : LoopContext, IAcceptOptionalVariableDefinitionsContext
             }
             finally
             {
-                if (itemVariable is not null) Script.RemoveLocalVariable(itemVariable);
-                if (indexVariable is not null) Script.RemoveLocalVariable(indexVariable);
+                // Undo in reverse order.
+                if (indexVariable is not null) Restore(indexVariable, hiddenIndex);
+                if (itemVariable is not null) Restore(itemVariable, hiddenItem);
             }
 
             if (EndsLoop(body))
             {
                 break;
             }
+
+            if (ShouldPauseAfterPass()) yield return Timing.WaitForOneFrame;
         }
     }
 }

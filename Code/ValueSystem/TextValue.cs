@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using SER.Code.Extensions;
 using SER.Code.Helpers.ResultSystem;
 using SER.Code.ScriptSystem;
@@ -14,8 +14,9 @@ namespace SER.Code.ValueSystem;
 
 public abstract class TextValue : LiteralValue<string>, IValueWithProperties
 {
+    // Matches {...} (optionally escaped as ~{...}), or a lone ~{ that is written to show a plain '{'.
     private static readonly Regex ExpressionRegex = new(
-        @"~?\{([^{}]|(?<open>\{)|(?<-open>\}))*(?(open)(?!))\}", 
+        @"~?\{([^{}]|(?<open>\{)|(?<-open>\}))*(?(open)(?!))\}|~\{",
         RegexOptions.Compiled);
 
     /// <summary>
@@ -24,26 +25,26 @@ public abstract class TextValue : LiteralValue<string>, IValueWithProperties
     /// <param name="text">the text itself</param>
     /// <param name="script">script context used to parse formatting, use null when formatting is not applicable</param>
     protected TextValue(string text, Script? script) : base(
-        script is null 
-            ? text.Replace("<br>", "\n") 
+        script is null
+            ? text.Replace("<br>", "\n")
             : () => ParseValue(text, script).Replace("<br>", "\n"))
     {
     }
-    
+
     public static implicit operator string(TextValue value)
     {
         return value.Value;
     }
 
     public override string StringRep => Value;
-    
+
     [UsedImplicitly]
     public new static string FriendlyName => "text value";
 
     public static TryGet<ExpressionToken?> ParseExpression(string text, Script script)
     {
         if (text.StartsWith("~")) return null as ExpressionToken;
-        
+
         if (Tokenizer.SliceLine(text).HasErrored(out var error, out var enumSlices))
         {
             return error;
@@ -53,7 +54,7 @@ public abstract class TextValue : LiteralValue<string>, IValueWithProperties
         {
             return "Parsing failed";
         }
-        
+
         // ReSharper disable once DuplicatedSequentialIfBodies
         if (ExpressionToken.TryParse(collection, script).HasErrored(out error, out var token))
         {
@@ -62,12 +63,12 @@ public abstract class TextValue : LiteralValue<string>, IValueWithProperties
 
         return token;
     }
-    
+
     public static bool HasExpression(string text) => ExpressionRegex.IsMatch(text);
-    
+
     public static string ParseValue(string text, Script script) => ExpressionRegex.Replace(text, match =>
     {
-        if (ParseExpression(match.Value, script).HasErrored(out var error, out var token) 
+        if (ParseExpression(match.Value, script).HasErrored(out var error, out var token)
             || token is null
             || ((BaseToken)token).TryGet<LiteralValue>().HasErrored(out error, out var value))
         {
@@ -78,7 +79,7 @@ public abstract class TextValue : LiteralValue<string>, IValueWithProperties
 
         return value.StringRep;
     });
-    
+
     public static Result Lint(string text, Script script)
     {
         foreach (var match in ExpressionRegex.Matches(text).Cast<Match>())
@@ -99,7 +100,7 @@ public abstract class TextValue : LiteralValue<string>, IValueWithProperties
     public Dictionary<string, IValueWithProperties.PropInfo> Properties => _properties ??= new()
     {
         ["length"] = new Prop<NumberValue>(t => t.Value.Length, "Amount of characters in the text"),
-        ["upper"] = new Prop<StaticTextValue>(t => t.Value.ToUpper(), "Upper case of the text"),
+        ["upper"] = new Prop<StaticTextValue>(t => t.Value.ToUpperInvariant(), "Upper case of the text"),
         ["lower"] = new Prop<StaticTextValue>(t => t.Value.ToLowerInvariant(), "Lower case of the text"),
         ["trim"] = new Prop<StaticTextValue>(t => t.Value.Trim(), "Trimmed text"),
         ["isEmpty"] = new Prop<BoolValue>(t => string.IsNullOrEmpty(t.Value), "Whether the text is empty"),
@@ -109,7 +110,7 @@ public abstract class TextValue : LiteralValue<string>, IValueWithProperties
     public override TryGet<object> ToCSharpObject(Type? targetType)
     {
         if (targetType is null) return TryGet<object>.Success(Value);
-        
+
         if (targetType.IsInstanceOfType(Value)) return Value;
         if (targetType.IsEnum)
         {

@@ -7,6 +7,7 @@ using SER.Code.Extensions;
 using SER.Code.Helpers.ResultSystem;
 using SER.Code.TokenSystem.Tokens;
 using SER.Code.TokenSystem.Tokens.Interfaces;
+using SER.Code.TokenSystem.Tokens.ValueTokens;
 using SER.Code.ValueSystem;
 
 namespace SER.Code.ContextSystem.Contexts.Control;
@@ -48,7 +49,9 @@ public class WaitKeyword : YieldingContext, IKeywordContext
             return TryAddTokenRes.End();
         }
 
-        return TryAddTokenRes.Error($"'{KeywordName}' keyword expects a duration value, but received {token.RawRep}.");
+        var hint = token is NumberToken ? $" Add a unit, for example {token.RawRep}s or {token.RawRep}ms." : "";
+        return TryAddTokenRes.Error(
+            $"'{KeywordName}' keyword expects a duration value, but received {token.RawRep}.{hint}");
     }
 
     public override Result VerifyCurrentState()

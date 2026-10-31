@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using LabApi.Features.Wrappers;
 using SER.Code.ContextSystem;
 using SER.Code.ContextSystem.BaseContexts;
@@ -30,7 +30,7 @@ public class Script
     private RunnableContext[] _contexts = [];
     public bool? IsEventAllowed { get; private set; }
     private Action<bool>? _eventAllowedChanged;
-    
+
     public required ScriptName Name { get; init; }
 
     public ScriptName FileName { get; init; }
@@ -43,14 +43,24 @@ public class Script
     }
 
     private bool RefreshFromCatalogBeforeExecution { get; init; }
-    
+
+    private bool _isCallbackBody;
+
+    /// <summary>
+    ///     True when this whole script is the body of a function: a function run as a callback, or a script with
+    ///     the '!-- Function' flag. In such a script, 'break' and 'return' outside any loop end the script, the
+    ///     same way they would end the function.
+    /// </summary>
+    public bool IsFunctionBody =>
+        _isCallbackBody || _lines.Any(line => line.Tokens is [FlagToken, { RawRep: "Function" }, ..]);
+
     private string _content = null!;
     public required string Content
     {
         get => _content;
         init => _content = value;
     }
-    
+
     public required ScriptExecutor Executor
     {
         get;
@@ -73,25 +83,40 @@ public class Script
             field = value;
         }
     }
-    
+
     public bool Killed { get; private set; }
-    
+
     public Script? Caller { get; private set; }
 
     // ReSharper disable once UnusedAutoPropertyAccessor.Local
     public Profile? Profile { get; private set; }
-    
+
     public RunReason RunReason { get; private set; }
-    
+
     public uint CurrentLine { get; set; }
-    
+
+    private bool _failedToLoad;
+
+    /// <summary>
+    ///     Where an error happened, as shown to the reader: the line that was running, "Compile error" when the
+    ///     script could not be loaded, or "Not run" when SER refused to start it (for example an event script
+    ///     started by hand).
+    /// </summary>
+    public string ProblemLocation =>
+        CurrentLine != 0 ? $"Line {CurrentLine}" : _failedToLoad ? "Compile error" : "Not run";
+
     public DateTime StartTime { get; private set; }
+
+    // Used by ScriptSafety: when the script last continued after a pause, and how much it has run since.
+    internal long LastResumeTimestamp;
+    internal long SafePauseWindowStart;
+    internal int PassesSinceSafePause;
 
     public TimeSpan TimeRunning => StartTime == default ? TimeSpan.Zero : DateTime.Now - StartTime;
 
     private static readonly HashSet<Script> RunningScriptsList = [];
     public static Script[] RunningScripts => RunningScriptsList.ToArray();
-    
+
     private readonly Dictionary<(char, string), Variable> _localVariables = [];
     public Variable[] LocalVariables => _localVariables.Values.ToArray();
 
@@ -99,17 +124,17 @@ public class Script
     public ReadOnlyDictionary<string, FuncStatement> DefinedFunctions => new(_definedFunctions);
 
     private Action<Script>? _beforeExecutionAction;
-    
+
     public void Reply(string message)
     {
         Executor.Reply(message, this);
     }
-    
+
     public void Warn(string message)
     {
         Executor.Warn(message, this);
     }
-    
+
     public void Error(string message)
     {
         Executor.Error(message, this);
@@ -126,7 +151,7 @@ public class Script
 
         return CreateByVerifiedSection(section, executor, true);
     }
-    
+
     public static TryGet<Script> CreateByScriptName(string dirtyName, ScriptExecutor? executor)
     {
         if (string.IsNullOrWhiteSpace(dirtyName))
@@ -195,12 +220,14 @@ public class Script
         Content = content,
         Executor = ScriptExecutor.Get()
     };
-    
+
+    // sourceLineOffset: the file line number just above the content, so errors show the file's real line numbers.
     public static Script CreateForCallback(
-        string name, 
-        string content, 
-        ScriptExecutor executor, 
-        Action<Script>? beforeExecutionAction = null)
+        string name,
+        string content,
+        ScriptExecutor executor,
+        Action<Script>? beforeExecutionAction = null,
+        uint sourceLineOffset = 0)
     {
         return new Script
         {
@@ -208,6 +235,8 @@ public class Script
             FileName = ScriptName.CreateUnsafe(name),
             Executor = executor,
             Content = content,
+            SourceLineOffset = sourceLineOffset,
+            _isCallbackBody = true,
             _beforeExecutionAction = beforeExecutionAction
         };
     }
@@ -228,13 +257,13 @@ public class Script
         Killed = true;
         RunningScriptsList.Remove(this);
     }
-    
+
     public static int StopByName(string name)
     {
         var matches = new List<Script>(RunningScripts)
             .Where(scr => FileSystem.FileSystem.IsScriptOrFileName(scr, name))
             .ToArray();
-        
+
         matches.ForEachItem(scr => scr.MarkAsStopped());
         return matches.Length;
     }
@@ -307,6 +336,7 @@ public class Script
 
         if (RefreshSourceBeforeExecution().HasErrored(out var refreshError))
         {
+            _failedToLoad = true;
             Executor.Error(refreshError, this);
             return null;
         }
@@ -314,15 +344,15 @@ public class Script
         StartTime = DateTime.Now;
         RunReason = reason;
         Caller = caller;
-        
+
         if (ScriptFlagHandler.DoFlagsApproveExecution(this, out var mustReport).HasErrored(out var error))
         {
             if (mustReport) Executor.Error(error, this);
             return null;
         }
-        
+
         _beforeExecutionAction?.Invoke(this);
-        
+
         RunningScriptsList.Add(this);
         //Profile = new Profile(this);
         InternalExecute().Run(
@@ -330,7 +360,7 @@ public class Script
             null,
             MarkAsStopped
         );
-        
+
         return IsEventAllowed;
     }
 
@@ -343,22 +373,22 @@ public class Script
 
     public void DefineLines()
     {
-        var prof = Profile is not null 
+        var prof = Profile is not null
             ? new Profile(Profile, nameof(DefineLines))
             : null;
-        
+
         _lines = Tokenizer.GetInfoFromMultipleLines(Content, SourceLineOffset + 1);
-        
+
         Log.Debug($"Script {Name} defines {_lines.Length} lines");
         prof?.Stop();
     }
-    
+
     public Result SliceLines()
     {
-        var prof = Profile is not null 
+        var prof = Profile is not null
             ? new Profile(Profile, nameof(SliceLines))
             : null;
-        
+
         List<Result> errors = [];
         foreach (var line in _lines)
         {
@@ -372,20 +402,20 @@ public class Script
         {
             return Result.Merge(errors);
         }
-        
+
         prof?.Stop();
-        
+
         Log.Debug($"Script {Name} sliced {_lines.Length} lines into {_lines.Sum(l => l.Slices.Length)} slices");
-        
+
         return true;
     }
 
     public Result TokenizeLines()
     {
-        var prof = Profile is not null 
+        var prof = Profile is not null
             ? new Profile(Profile, nameof(TokenizeLines))
             : null;
-        
+
         List<Result> errors = [];
         foreach (var line in _lines)
         {
@@ -394,36 +424,38 @@ public class Script
                 errors.Add($"Line {line.LineNumber} contains an invalid value: {error}");
             }
         }
-        
+
         prof?.Stop();
         if (errors.Any()) return Result.Merge(errors);
 
         Log.Debug($"Script {Name} tokenized {_lines.Length} lines into {_lines.Sum(l => l.Tokens.Length)} tokens");
         return true;
     }
-    
-    public void DefineFunction(string name, FuncStatement context) 
+
+    public void DefineFunction(string name, FuncStatement context)
         => _definedFunctions.Add(name, context);
-    
+
     private Result ContextLines()
     {
-        var prof = Profile is not null 
+        var prof = Profile is not null
             ? new Profile(Profile, nameof(ContextLines))
             : null;
-        
+
         if (Contexter.ContextLines(_lines, this).HasErrored(out var err, out var contexts))
         {
             return err;
         }
-        
+
         prof?.Stop();
-        
+
         _contexts = contexts;
         return true;
     }
-    
+
     public Result Compile()
     {
+        // Compiling again must not find the functions from the previous compile and report them as duplicates.
+        _definedFunctions.Clear();
         DefineLines();
         if (SliceLines().HasErrored(out var err) ||
             TokenizeLines().HasErrored(out err) ||
@@ -458,6 +490,7 @@ public class Script
         StartTime = DateTime.Now;
         RunReason = reason;
         RunningScriptsList.Add(this);
+        ScriptSafety.MarkResumed(this);
 
         try
         {
@@ -488,7 +521,7 @@ public class Script
             RunningScriptsList.Remove(this);
         }
     }
-    
+
     public void CompileWithAutomaticThrow()
     {
         if (Compile().HasErrored(out var err))
@@ -524,16 +557,20 @@ public class Script
         return true;
     }
 
-    private IEnumerator<float> InternalExecute()
+    internal IEnumerator<float> InternalExecute()
     {
         if (_contexts.Length is 0)
         {
             if (Compile().HasErrored(out var err))
             {
+                _failedToLoad = true;
                 throw new ScriptCompileError(err);
             }
         }
-        
+
+        // Loading the script does not count as time spent running it.
+        ScriptSafety.MarkResumed(this);
+
         foreach (var context in _contexts)
         {
             switch (context)
@@ -547,6 +584,9 @@ public class Script
                     while (handle.MoveNext())
                     {
                         yield return handle.Current;
+
+                        // Every pause of the script passes through here, so this is where it continues.
+                        ScriptSafety.MarkResumed(this);
                     }
                     break;
                 }
@@ -570,7 +610,7 @@ public class Script
                 return casted;
             }
         }
-        
+
         if (VariableIndex.TryGetGlobalVariable(varToken.Prefix, varToken.Name, out var global))
         {
             if (varToken.ValueType.CanHold(global.BaseValue.Type))

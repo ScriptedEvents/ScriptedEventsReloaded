@@ -76,7 +76,7 @@ public class ChanceStatement : StatementContext, IExtendableStatement, IKeywordC
 
         if (chance is < 0 or > 1)
         {
-            throw new ScriptRuntimeError(this, $"Chance must be between 0% and 100%, got {Math.Round(chance, 2)*100}%");
+            throw new ScriptRuntimeError(this, $"Chance must be between 0% and 100%, got {NumberValue.Format(Math.Round(chance * 100, 2))}%.");
         }
         
         double randomValue;

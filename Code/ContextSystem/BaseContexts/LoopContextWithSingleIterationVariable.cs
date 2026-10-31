@@ -14,7 +14,6 @@ public abstract class LoopContextWithSingleIterationVariable<TVal> :
     where TVal : Value
 {
     private readonly SingleTypeOfValue _valueType = typeof(TVal);
-    private Variable? _iterationVariable;
     private VariableToken? _iterationVariableToken;
 
     public Result SetOptionalVariables(params VariableToken[] variableTokens)
@@ -31,19 +30,38 @@ public abstract class LoopContextWithSingleIterationVariable<TVal> :
         return true;
     }
 
-    protected void SetVariable(TVal value)
-    {
-        if (_iterationVariableToken is null) return;
+    /// <summary>
+    ///     The iteration variable of one loop pass, and the variable with the same name that it hid.
+    /// </summary>
+    protected readonly record struct IterationBinding(Variable? Added, Variable? Hidden);
 
-        _iterationVariable = Variable.Create(_iterationVariableToken.Name, value);
-        Script.AddLocalVariable(_iterationVariable);
+    // The binding is returned instead of kept in a field, so a function that calls itself from inside
+    // this loop cannot remove the outer call's iteration variable.
+    protected IterationBinding SetVariable(TVal value)
+    {
+        if (_iterationVariableToken is null) return default;
+
+        var hidden = Script.LocalVariables.FirstOrDefault(variable =>
+            variable.Prefix == _iterationVariableToken.Prefix && variable.Name == _iterationVariableToken.Name);
+        var iterationVariable = Variable.Create(_iterationVariableToken.Name, value);
+        Script.AddLocalVariable(iterationVariable);
+        return new IterationBinding(iterationVariable, hidden);
     }
 
-    protected void RemoveVariable()
+    /// <summary>
+    ///     Removes the iteration variable and puts back the variable it hid, if there was one.
+    /// </summary>
+    protected void RemoveVariable(IterationBinding binding)
     {
-        if (_iterationVariable is null) return;
+        if (binding.Added is null) return;
 
-        Script.RemoveLocalVariable(_iterationVariable);
-        _iterationVariable = null;
+        if (binding.Hidden is not null)
+        {
+            Script.AddLocalVariable(binding.Hidden);
+        }
+        else
+        {
+            Script.RemoveLocalVariable(binding.Added);
+        }
     }
 }

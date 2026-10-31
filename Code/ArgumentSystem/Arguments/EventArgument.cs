@@ -24,10 +24,11 @@ public class EventArgument(string name) : Argument(name)
 
     private static TryGet<string> Verify(string evName)
     {
-        if (EventHandler.AvailableEvents.Any(info =>
-                info.Name.Equals(evName, StringComparison.CurrentCultureIgnoreCase)))
+        // Return the event's real name: later lookups match it exactly, so "roundStarted" must become "RoundStarted".
+        if (EventHandler.AvailableEvents.FirstOrDefault(info =>
+                info.Name.Equals(evName, StringComparison.OrdinalIgnoreCase)) is { } match)
         {
-            return TryGet<string>.Success(evName);
+            return TryGet<string>.Success(match.Name);
         }
 
         return TryGet<string>.Error($"'{evName}' is not a valid event.");

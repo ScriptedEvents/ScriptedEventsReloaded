@@ -29,7 +29,7 @@ public class OptionsArgument(string name, params Option[] options) : Argument(na
     private TryGet<string> InternalConvert(string value)
     {
         var option = Options.FirstOrDefault(opt
-            => opt.Value.Equals(value, StringComparison.CurrentCultureIgnoreCase));
+            => opt.Value.Equals(value, StringComparison.OrdinalIgnoreCase));
 
         if (option == null)
         {

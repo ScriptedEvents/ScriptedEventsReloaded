@@ -26,5 +26,9 @@ public class DB_CreateMethod : SynchronousMethod, ICanError
         }
     }
 
-    public string[] ErrorReasons => ["The database name is invalid or resolves outside the SER database directory."];
+    public string[] ErrorReasons =>
+    [
+        "The database name is invalid or resolves outside the SER database directory.",
+        "The database file could not be created, for example because the disk is full or the folder is read-only."
+    ];
 }

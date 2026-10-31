@@ -4,6 +4,7 @@ using SER.Code.Exceptions;
 using SER.Code.MethodSystem.BaseMethods.Synchronous;
 using SER.Code.MethodSystem.Methods.DictionaryMethods.Structures;
 using SER.Code.MethodSystem.Structures;
+using SER.Code.ValueSystem;
 using SER.Code.ValueSystem.Other;
 
 namespace SER.Code.MethodSystem.Methods.DictionaryMethods;
@@ -38,7 +39,7 @@ public class Dict_GetMethod : ReturningMethod, ICanError
         }
         else
         {
-            throw new ScriptRuntimeError(this, $"Provided key '{key}' is not in the dictionary.");
+            throw new ScriptRuntimeError(this, $"Provided key '{(key is LiteralValue literal ? literal.StringRep : key.ToString())}' is not in the dictionary.");
         }
     }
 }

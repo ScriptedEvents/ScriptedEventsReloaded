@@ -16,6 +16,7 @@ public class Config_GetOptionMethod : ReturningMethod, ICanError, IAdditionalDes
     public override TypeOfValue Returns => new UnknownTypeOfValue();
 
     public string AdditionalDescription =>
+        "Unquoted numbers and true/false come back as numbers and true/false; put a value in quotes to get it as text. " +
         "It's advised that you set the 'default value' argument if you don't want an error to occur if no key is found.";
 
     public string[] ErrorReasons { get; } =

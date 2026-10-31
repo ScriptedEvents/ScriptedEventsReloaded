@@ -9,7 +9,7 @@ namespace SER.Code.MethodSystem.Methods.DictionaryMethods;
 // ReSharper disable once InconsistentNaming
 public class Dict_AddMethod : SynchronousMethod
 {
-    public override string Description => "Adds a key-value pair to a dictionary.";
+    public override string Description => "Adds a key-value pair to a dictionary. If the key is already there, its value is replaced.";
 
     public override Argument[] ExpectedArguments { get; } =
     [
@@ -20,6 +20,6 @@ public class Dict_AddMethod : SynchronousMethod
     
     public override void Execute()
     {
-        Args.GetReference<Dict>("dictionary").Add(Args.GetAnyValue("key"), Args.GetAnyValue("value"));
+        Args.GetReference<Dict>("dictionary")[Args.GetAnyValue("key")] = Args.GetAnyValue("value");
     }
 }

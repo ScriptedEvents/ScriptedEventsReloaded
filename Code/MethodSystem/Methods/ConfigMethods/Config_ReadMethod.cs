@@ -4,6 +4,7 @@ using SER.Code.Exceptions;
 using SER.Code.MethodSystem.BaseMethods.Synchronous;
 using SER.Code.MethodSystem.Methods.ConfigMethods.Structures;
 using SER.Code.MethodSystem.Structures;
+using YamlDotNet.Core;
 
 namespace SER.Code.MethodSystem.Methods.ConfigMethods;
 
@@ -34,7 +35,7 @@ public class Config_ReadMethod : ReferenceReturningMethod<CustomConfig?>, IAddit
 
         if (File.Exists(ymlPath))
         {
-            ReturnValue = new CustomConfig(File.ReadAllText(ymlPath));
+            ReturnValue = Load(ymlPath);
             return;
         }
 
@@ -47,12 +48,41 @@ public class Config_ReadMethod : ReferenceReturningMethod<CustomConfig?>, IAddit
 
         if (File.Exists(yamlPath))
         {
-            ReturnValue = new CustomConfig(File.ReadAllText(yamlPath));
+            ReturnValue = Load(yamlPath);
             return;
         }
         
         ReturnValue = null;
     }
 
-    public string[] ErrorReasons => ["The config name resolves outside the SER custom config directory."];
+    private CustomConfig Load(string path)
+    {
+        var fileName = Path.GetFileName(path);
+        try
+        {
+            return new CustomConfig(File.ReadAllText(path));
+        }
+        catch (YamlException e)
+        {
+            throw new ScriptRuntimeError(this,
+                $"Config '{fileName}' is not valid YAML: {e.Message}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new ScriptRuntimeError(this, $"Could not read config '{fileName}': {e.Message}");
+        }
+        catch (Exception)
+        {
+            // Some YamlDotNet versions report scanner problems with a plain Exception that has no useful message.
+            throw new ScriptRuntimeError(this,
+                $"Config '{fileName}' is not valid YAML. Check its brackets, quotes and indentation.");
+        }
+    }
+
+    public string[] ErrorReasons =>
+    [
+        "The config name resolves outside the SER custom config directory.",
+        "The config file is not valid YAML.",
+        "The config file could not be read."
+    ];
 }

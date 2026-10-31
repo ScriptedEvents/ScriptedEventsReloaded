@@ -1,4 +1,6 @@
-using YamlDotNet.Serialization;
+using System.Globalization;
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
 
 namespace SER.Code.MethodSystem.Methods.ConfigMethods.Structures;
 
@@ -6,6 +8,7 @@ public class CustomConfig
 {
     private readonly Dictionary<object, object>? _rootData;
 
+    /// <exception cref="YamlException">The text is not valid YAML.</exception>
     public CustomConfig(string yamlContent)
     {
         if (string.IsNullOrWhiteSpace(yamlContent))
@@ -14,11 +17,89 @@ public class CustomConfig
             return;
         }
 
-        var deserializer = new DeserializerBuilder().Build();
-        
-        // Deserialize as a generic object, then safely cast to a dictionary
-        var rawResult = deserializer.Deserialize<object>(yamlContent);
-        _rootData = rawResult as Dictionary<object, object>;
+        var stream = new YamlStream();
+        stream.Load(new StringReader(yamlContent));
+
+        if (stream.Documents.Count == 0)
+        {
+            _rootData = new Dictionary<object, object>();
+            return;
+        }
+
+        _rootData = Convert(stream.Documents[0].RootNode, new ConversionState()) as Dictionary<object, object>;
+    }
+
+    /// <summary>
+    /// Turns a YAML node into plain .NET values. Unquoted true/false become bool and unquoted numbers become
+    /// decimal, so <c>cooldown: 30</c> gives a number. Quoted values (<c>"30"</c>) stay text.
+    /// </summary>
+    private sealed class ConversionState
+    {
+        // Track identity without YamlNode.GetHashCode(), which can itself walk recursive aliases.
+        public readonly List<YamlNode> Path = [];
+        public int RemainingNodes = 10000;
+    }
+
+    private static object? Convert(YamlNode node, ConversionState state)
+    {
+        if (state.Path.Any(parent => ReferenceEquals(parent, node)))
+            throw new YamlException("This config contains an alias that refers back to itself. Remove the circular alias.");
+        if (state.Path.Count >= 64 || --state.RemainingNodes < 0)
+            throw new YamlException("This config is too large or nested too deeply. Split it into smaller configs and reduce repeated aliases.");
+
+        state.Path.Add(node);
+        try { return ConvertNode(node, state); }
+        finally { state.Path.RemoveAt(state.Path.Count - 1); }
+    }
+
+    private static object? ConvertNode(YamlNode node, ConversionState state)
+    {
+        switch (node)
+        {
+            case YamlMappingNode mapping:
+            {
+                var dict = new Dictionary<object, object>();
+                foreach (var pair in mapping.Children)
+                {
+                    if (pair.Key is not YamlScalarNode keyScalar)
+                        throw new YamlException("Config keys must be text, not lists or maps.");
+                    var key = keyScalar.Value ?? "";
+                    dict[key] = Convert(pair.Value, state)!;
+                }
+
+                return dict;
+            }
+            case YamlSequenceNode sequence:
+            {
+                var list = new List<object>();
+                foreach (var item in sequence.Children)
+                {
+                    list.Add(Convert(item, state)!);
+                }
+
+                return list;
+            }
+            case YamlScalarNode scalar:
+            {
+                var text = scalar.Value ?? "";
+                if (scalar.Style is not ScalarStyle.Plain)
+                    return text;
+
+                // An empty value, ~ or null means "no value", the same as a missing key.
+                if (text is "" or "~" or "null" or "Null" or "NULL")
+                    return null;
+
+                if (bool.TryParse(text, out var b))
+                    return b;
+
+                if (decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
+                    return number;
+
+                return text;
+            }
+            default:
+                return node.ToString();
+        }
     }
 
     /// <summary>

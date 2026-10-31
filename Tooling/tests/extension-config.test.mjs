@@ -37,3 +37,28 @@ test("indents statement bodies and outdents extenders and end", () => {
   }
   assert.doesNotMatch("Broadcast @all 5s \"hello\"", increase);
 });
+
+const extensionDirectory = path.join(repositoryDirectory, "VS Code Extension");
+const grammar = JSON.parse(
+  fs.readFileSync(path.join(extensionDirectory, "syntaxes", "ser.tmLanguage.json"), "utf8")
+);
+const extensionPackage = JSON.parse(fs.readFileSync(path.join(extensionDirectory, "package.json"), "utf8"));
+
+test("colours text with SER's backtick escape and stops it at the line end", () => {
+  // Checked with VS Code's own TextMate tokenizer as well; this guards the shape.
+  assert.equal(grammar.scopeName, "source.ser");
+  assert.equal(extensionPackage.contributes.grammars[0].scopeName, grammar.scopeName);
+  const strings = grammar.repository.strings;
+  assert.match("\n", new RegExp(`(?:${strings.end})`), "text ends at the end of the line");
+  assert.deepEqual(strings.patterns[0], { include: "#text-escapes" });
+  const escape = new RegExp(grammar.repository["text-escapes"].match, "g");
+  assert.deepEqual('say `"hi`" ~"'.match(escape), ['`"', '`"']);
+  assert.equal(new RegExp(grammar.repository["literal-text-groups"].begin).test("~{x}"), true);
+  const comment = new RegExp(grammar.repository.comments.match);
+  assert.equal(comment.exec('Print "x" # note')?.[0], "# note");
+});
+
+test("lets { close itself inside text, where interpolation is common", () => {
+  const brace = configuration.autoClosingPairs.find(pair => pair.open === "{");
+  assert.ok(!brace.notIn.includes("string"));
+});

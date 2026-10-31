@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- SER Blocks includes Blockly 13.2.0 under Apache-2.0. Distribute with THIRD_PARTY_LICENSES.txt. -->
+<!-- SER Blocks includes Blockly 13.2.1 under Apache-2.0. Distribute with THIRD_PARTY_LICENSES.txt. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -30,7 +30,8 @@
       <span>Script name</span>
       <input id="scriptName" type="text" value="my-first-script" autocomplete="off">
     </label>
-    <button id="downloadBtn" class="primary-button" type="button">Download .ser</button>
+    <span id="downloadHint" class="download-hint" hidden></span>
+    <button id="downloadBtn" class="primary-button" type="button" aria-describedby="downloadHint">Download .ser</button>
   </header>
 
   <div class="learning-path" aria-label="Three steps to make an SER script">
@@ -77,23 +78,23 @@
             <p class="eyebrow">Before you try it</p>
             <h2>Script check</h2>
           </div>
-          <span id="statusBadge">Waiting</span>
+          <span id="statusBadge" aria-live="polite">Waiting</span>
         </div>
         <ol id="diagnostics"></ol>
       </section>
 
-      <section class="deployment-panel" aria-label="Try the script on a server">
-        <p class="eyebrow">After download</p>
-        <h2>Try it on your server</h2>
-        <ol>
-          <li>Put the file in the SER script directory shown by <code>serhelp start</code>.</li>
-          <li>If your host blocks <code>.ser</code>, rename it to <code>.txt</code>.</li>
-          <li>For a new event or command script, run <code>serreload</code>. Then make the event happen or type the command.</li>
-          <li>For a new manual script, run <code>serrun name</code>. After editing any script, run <code>serreload</code>.</li>
-          <li>Use <code>serstatus</code> if it does not run.</li>
+      <details id="tryItPanel" class="deployment-panel">
+        <summary>
+          <span class="eyebrow">After download</span>
+          <span class="summary-title">Try it on your server</span>
+        </summary>
+        <ol id="tryItSteps">
+          <li>Put the file in the SER script folder shown by <code>serhelp start</code>.</li>
+          <li>Run <code>serreload</code>, then make the event happen or type the command.</li>
+          <li>If nothing happens, run <code>serstatus</code>.</li>
         </ol>
-        <p>Blocks teaches common tasks. The text editor and VS Code extension expose the full language.</p>
-      </section>
+        <p>Blocks teaches common tasks. To use every SER feature, write the script as text, for example with the SER extension for VS Code.</p>
+      </details>
     </aside>
   </div>
 
@@ -107,12 +108,21 @@
       <button id="closeRecipesBtn" class="icon-button" type="button" aria-label="Close">×</button>
     </div>
     <div id="recipeGrid" class="recipe-grid"></div>
+    <button id="restorePreviousBtn" class="blank-button restore-button" type="button" hidden>
+      Bring back my last blocks
+    </button>
+    <button id="downloadBrokenBtn" class="blank-button restore-button" type="button" hidden>
+      Download the blocks that didn't open
+    </button>
     <button id="blankRecipeBtn" class="blank-button" type="button">
       Start with an empty workspace
     </button>
   </dialog>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastAction" class="toast-action" type="button" hidden></button>
+  </div>
 
   <!-- SER_TOOLING_BLOCKLY -->
   <!-- SER_TOOLING_MANIFEST -->

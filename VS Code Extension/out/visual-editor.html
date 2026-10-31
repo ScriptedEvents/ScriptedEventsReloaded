@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- SER Blocks includes Blockly 13.2.0 under Apache-2.0. Distribute with THIRD_PARTY_LICENSES.txt. -->
+<!-- SER Blocks includes Blockly 13.2.1 under Apache-2.0. Distribute with THIRD_PARTY_LICENSES.txt. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -100,6 +100,7 @@ button:disabled {
 .toolbar {
   min-height: var(--toolbar-height);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 9px;
   padding: 10px 14px;
@@ -162,6 +163,19 @@ button:disabled {
   border-color: #7567ea;
   background: #6657dc;
   box-shadow: 0 7px 18px rgb(78 64 202 / 22%);
+}
+
+.download-hint {
+  max-width: 190px;
+  color: var(--warning);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: right;
+}
+
+.download-hint[hidden] {
+  display: none;
 }
 
 .primary-button:hover:not(:disabled) {
@@ -249,12 +263,15 @@ button:disabled {
   display: none;
 }
 
+/* On short screens the sidebar scrolls instead of squeezing Script check
+   out of view. Script check always keeps room for at least two problems. */
 #sidebar {
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(170px, 1fr) auto auto;
-  overflow: hidden;
+  grid-template-rows: auto minmax(140px, 1fr) minmax(96px, auto) auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: var(--panel);
 }
 
@@ -353,9 +370,28 @@ button:disabled {
   background: var(--panel-soft);
 }
 
-.deployment-panel h2 {
-  margin: 0;
+.deployment-panel summary {
+  display: grid;
+  cursor: pointer;
+  list-style: none;
+}
+
+.deployment-panel summary::-webkit-details-marker {
+  display: none;
+}
+
+.deployment-panel .summary-title {
   font-size: 16px;
+  font-weight: 700;
+}
+
+.deployment-panel .summary-title::after {
+  content: " ▸";
+  color: var(--muted);
+}
+
+.deployment-panel[open] .summary-title::after {
+  content: " ▾";
 }
 
 .deployment-panel ol {
@@ -438,6 +474,28 @@ button:disabled {
 #diagnostics li[data-severity="success"]::before {
   content: "✓";
   color: var(--success);
+}
+
+.diagnostic-link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: left;
+  text-decoration: underline dotted rgb(210 214 223 / 45%);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.diagnostic-link:hover:not(:disabled) {
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-decoration-color: currentColor;
 }
 
 dialog {
@@ -533,6 +591,16 @@ dialog::backdrop {
   color: var(--muted);
 }
 
+.restore-button {
+  margin-bottom: 8px;
+  border-color: #695be0;
+  color: #ddd9ff;
+}
+
+.restore-button[hidden] {
+  display: none;
+}
+
 .toast {
   position: fixed;
   right: 18px;
@@ -555,6 +623,23 @@ dialog::backdrop {
 .toast.visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+.toast.visible.has-action {
+  pointer-events: auto;
+}
+
+.toast-action {
+  min-height: 28px;
+  margin-left: 10px;
+  padding: 0 10px;
+  border-color: #7567ea;
+  background: #3a3470;
+  font-size: 12px;
+}
+
+.toast-action[hidden] {
+  display: none;
 }
 
 /* Blockly is intentionally quieter than the default UI. */
@@ -586,11 +671,20 @@ dialog::backdrop {
   opacity: 0.55;
 }
 
-@media (max-width: 900px) {
-  .toolbar {
-    flex-wrap: wrap;
+@media (max-height: 720px) {
+  .lesson-panel,
+  .output-panel,
+  .diagnostics-panel,
+  .deployment-panel {
+    padding: 12px 16px;
   }
 
+  .diagnostics-panel {
+    max-height: none;
+  }
+}
+
+@media (max-width: 900px) {
   .brand {
     margin-right: auto;
   }
@@ -684,7 +778,8 @@ dialog::backdrop {
       <span>Script name</span>
       <input id="scriptName" type="text" value="my-first-script" autocomplete="off">
     </label>
-    <button id="downloadBtn" class="primary-button" type="button">Download .ser</button>
+    <span id="downloadHint" class="download-hint" hidden></span>
+    <button id="downloadBtn" class="primary-button" type="button" aria-describedby="downloadHint">Download .ser</button>
   </header>
 
   <div class="learning-path" aria-label="Three steps to make an SER script">
@@ -731,23 +826,23 @@ dialog::backdrop {
             <p class="eyebrow">Before you try it</p>
             <h2>Script check</h2>
           </div>
-          <span id="statusBadge">Waiting</span>
+          <span id="statusBadge" aria-live="polite">Waiting</span>
         </div>
         <ol id="diagnostics"></ol>
       </section>
 
-      <section class="deployment-panel" aria-label="Try the script on a server">
-        <p class="eyebrow">After download</p>
-        <h2>Try it on your server</h2>
-        <ol>
-          <li>Put the file in the SER script directory shown by <code>serhelp start</code>.</li>
-          <li>If your host blocks <code>.ser</code>, rename it to <code>.txt</code>.</li>
-          <li>For a new event or command script, run <code>serreload</code>. Then make the event happen or type the command.</li>
-          <li>For a new manual script, run <code>serrun name</code>. After editing any script, run <code>serreload</code>.</li>
-          <li>Use <code>serstatus</code> if it does not run.</li>
+      <details id="tryItPanel" class="deployment-panel">
+        <summary>
+          <span class="eyebrow">After download</span>
+          <span class="summary-title">Try it on your server</span>
+        </summary>
+        <ol id="tryItSteps">
+          <li>Put the file in the SER script folder shown by <code>serhelp start</code>.</li>
+          <li>Run <code>serreload</code>, then make the event happen or type the command.</li>
+          <li>If nothing happens, run <code>serstatus</code>.</li>
         </ol>
-        <p>Blocks teaches common tasks. The text editor and VS Code extension expose the full language.</p>
-      </section>
+        <p>Blocks teaches common tasks. To use every SER feature, write the script as text, for example with the SER extension for VS Code.</p>
+      </details>
     </aside>
   </div>
 
@@ -761,12 +856,21 @@ dialog::backdrop {
       <button id="closeRecipesBtn" class="icon-button" type="button" aria-label="Close">×</button>
     </div>
     <div id="recipeGrid" class="recipe-grid"></div>
+    <button id="restorePreviousBtn" class="blank-button restore-button" type="button" hidden>
+      Bring back my last blocks
+    </button>
+    <button id="downloadBrokenBtn" class="blank-button restore-button" type="button" hidden>
+      Download the blocks that didn't open
+    </button>
     <button id="blankRecipeBtn" class="blank-button" type="button">
       Start with an empty workspace
     </button>
   </dialog>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastAction" class="toast-action" type="button" hidden></button>
+  </div>
 
   <script nonce="__SER_WEBVIEW_NONCE__">
 // Do not edit this file; automatically generated.
@@ -2455,7 +2559,7 @@ this.workspace.getRenderer();return a.constructor===Qp||a.constructor===Op||a.co
 !a.suppressPrefixSuffix&&(c+=this.injectId(this.STATEMENT_SUFFIX,a)),this.scrub_(a,c,b);if(c===null)return"";throw SyntaxError("Invalid code generated: "+c);}valueToCode(a,b,c){if(isNaN(c))throw TypeError("Expecting valid order from block: "+a.type);var d=a.getInputTargetBlock(b);if(!d&&!a.getInput(b))throw ReferenceError(`Input "${b}" doesn't exist on "${a.type}"`);if(!d)return"";b=this.blockToCode(d);if(b==="")return"";if(!Array.isArray(b))throw TypeError(`Expecting tuple from value block: ${d.type} See developers.google.com/blockly/guides/create-custom-blocks/generating-code for more information`);
 a=b[0];b=b[1];if(isNaN(b))throw TypeError("Expecting valid order from value block: "+d.type);if(!a)return"";d=!1;var e=Math.floor(c),f=Math.floor(b);if(e<=f&&(e!==f||e!==0&&e!==99))for(d=!0,e=0;e<this.ORDER_OVERRIDES.length;e++)if(this.ORDER_OVERRIDES[e][0]===c&&this.ORDER_OVERRIDES[e][1]===b){d=!1;break}d&&(a="("+a+")");return a}statementToCode(a,b){var c=a.getInputTargetBlock(b);if(!c&&!a.getInput(b))throw ReferenceError(`Input "${b}" doesn't exist on "${a.type}"`);a=this.blockToCode(c);if(typeof a!==
 "string")throw TypeError("Expecting code from statement block: "+(c&&c.type));a&&(a=this.prefixLines(a,this.INDENT));return a}addLoopTrap(a,b){this.INFINITE_LOOP_TRAP&&(a=this.prefixLines(this.injectId(this.INFINITE_LOOP_TRAP,b),this.INDENT)+a);this.STATEMENT_SUFFIX&&!b.suppressPrefixSuffix&&(a=this.prefixLines(this.injectId(this.STATEMENT_SUFFIX,b),this.INDENT)+a);this.STATEMENT_PREFIX&&!b.suppressPrefixSuffix&&(a+=this.prefixLines(this.injectId(this.STATEMENT_PREFIX,b),this.INDENT));return a}injectId(a,
-b){b=b.id.replace(/\$/g,"$$");return a.replace(/%1/g,"'"+b+"'")}addReservedWords(a){this.RESERVED_WORDS_+=a+","}provideFunction_(a,b){if(!this.definitions_[a]){let c=this.nameDB_.getDistinctName(a,$.P.PROCEDURE);this.functionNames_[a]=c;Array.isArray(b)&&(b=b.join("\n"));b=b.trim().replace(this.FUNCTION_NAME_PLACEHOLDER_REGEXP_,c);let d;for(;d!==b;)d=b,b=b.replace(/^(( {2})*) {2}/gm,"$1\x00");b=b.replace(/\0/g,this.INDENT);this.definitions_[a]=b}return this.functionNames_[a]}getVariableName(a){return this.getName(a,
+b){b=b.id.replace(/\$/g,"$$$$");return a.replace(/%1/g,"'"+b+"'")}addReservedWords(a){this.RESERVED_WORDS_+=a+","}provideFunction_(a,b){if(!this.definitions_[a]){let c=this.nameDB_.getDistinctName(a,$.P.PROCEDURE);this.functionNames_[a]=c;Array.isArray(b)&&(b=b.join("\n"));b=b.trim().replace(this.FUNCTION_NAME_PLACEHOLDER_REGEXP_,c);let d;for(;d!==b;)d=b,b=b.replace(/^(( {2})*) {2}/gm,"$1\x00");b=b.replace(/\0/g,this.INDENT);this.definitions_[a]=b}return this.functionNames_[a]}getVariableName(a){return this.getName(a,
 $.P.VARIABLE)}getProcedureName(a){return this.getName(a,$.P.PROCEDURE)}getName(a,b){if(!this.nameDB_)throw Error("Name database is not defined. You must initialize `nameDB_` in your generator class and call `init` first.");return this.nameDB_.getName(a,b)}init(){this.definitions_=Object.create(null);this.functionNames_=Object.create(null)}scrub_(a,b){return b}finish(a){this.definitions_=Object.create(null);this.functionNames_=Object.create(null);return a}scrubNakedValue(a){return a}};var eq=class extends Co{constructor(a){super(a)}setMetrics_(a){if(this.isVisible()){var b=this.workspace_.getMetricsManager(),c=b.getScrollMetrics(),d=b.getViewMetrics();b=b.getAbsoluteMetrics();typeof a.y==="number"&&(this.workspace_.scrollY=-(c.top+(c.height-d.height)*a.y));this.workspace_.translate(this.workspace_.scrollX+b.left,this.workspace_.scrollY+b.top)}}getX(){if(!this.isVisible())return 0;var a=this.targetWorkspace.getMetricsManager(),b=a.getAbsoluteMetrics(),c=a.getViewMetrics();a=a.getToolboxMetrics();
 return this.targetWorkspace.toolboxPosition===this.toolboxPosition_?this.targetWorkspace.getToolbox()?this.toolboxPosition_===F.LEFT?a.width:c.width-this.getWidth():this.toolboxPosition_===F.LEFT?0:c.width:this.toolboxPosition_===F.LEFT?0:c.width+b.left-this.getWidth()}getY(){return 0}position(){if(this.isVisible()&&this.targetWorkspace.isVisible()){var a=this.targetWorkspace.getMetricsManager().getViewMetrics();this.height_=a.height;var b=this.getWidth()-this.CORNER_RADIUS;this.setBackgroundPath(b,
 a.height-2*this.CORNER_RADIUS);a=this.getX();b=this.getY();this.positionAt_(this.getWidth(),this.getHeight(),a,b)}}setBackgroundPath(a,b){var c=this.toolboxPosition_===F.RIGHT,d=a+this.CORNER_RADIUS;d=["M "+(c?d:0)+",0"];d.push("h",c?-a:a);d.push("a",this.CORNER_RADIUS,this.CORNER_RADIUS,0,0,c?0:1,c?-this.CORNER_RADIUS:this.CORNER_RADIUS,this.CORNER_RADIUS);d.push("v",Math.max(0,b));d.push("a",this.CORNER_RADIUS,this.CORNER_RADIUS,0,0,c?0:1,c?this.CORNER_RADIUS:-this.CORNER_RADIUS,this.CORNER_RADIUS);
@@ -3656,7 +3760,7 @@ const SER_TRUTH_TABLE = {
           "name": "property",
           "argumentKind": "OptionsArgument",
           "mustBeProvided": true,
-          "type": "One of the following options:\n > isLocked\n > isOpen\n > isArmed\n > hasStarted\n > isDetonated\n > timeToDenotation\n > duration (same as timeToDenotation)",
+          "type": "One of the following options:\n > isLocked\n > isOpen\n > isArmed\n > hasStarted\n > isDetonated\n > timeToDetonation (Time left until the warhead explodes)\n > timeToDenotation (Old spelling of timeToDetonation, kept so existing scripts still work)\n > duration (Same as timeToDetonation)",
           "description": null,
           "defaultValue": null,
           "consumesRemainingValues": false,
@@ -3687,12 +3791,16 @@ const SER_TRUTH_TABLE = {
               "description": ""
             },
             {
+              "value": "timeToDetonation",
+              "description": "Time left until the warhead explodes"
+            },
+            {
               "value": "timeToDenotation",
-              "description": ""
+              "description": "Old spelling of timeToDetonation, kept so existing scripts still work"
             },
             {
               "value": "duration",
-              "description": "same as timeToDenotation"
+              "description": "Same as timeToDetonation"
             }
           ]
         }
@@ -4019,7 +4127,7 @@ const SER_TRUTH_TABLE = {
           "name": "options",
           "argumentKind": "OptionsArgument",
           "mustBeProvided": true,
-          "type": "One of the following options:\n > second\n > minute\n > hour\n > month\n > year\n > dayOfWeek\n > dayOfWeekNumber (Instead of returning e.g. 'Monday', will return 1)\n > dayOfMonth\n > dayOfYear\n > unixTimeUtc (Useful for making discord timestamps )\n > unixTimeLocal",
+          "type": "One of the following options:\n > second\n > minute\n > hour\n > month\n > year\n > dayOfWeek\n > dayOfWeekNumber (Instead of returning e.g. 'Monday', will return 1)\n > dayOfMonth\n > dayOfYear\n > unixTimeUtc (Seconds since 1 January 1970 (UTC). Use this for Discord timestamps.)\n > unixTimeLocal (Like unixTimeUtc, but moved by the server's time zone offset, so it matches the server's wall clock. Do not use it for Discord timestamps.)",
           "description": null,
           "defaultValue": null,
           "consumesRemainingValues": false,
@@ -4067,11 +4175,11 @@ const SER_TRUTH_TABLE = {
             },
             {
               "value": "unixTimeUtc",
-              "description": "Useful for making discord timestamps "
+              "description": "Seconds since 1 January 1970 (UTC). Use this for Discord timestamps."
             },
             {
               "value": "unixTimeLocal",
-              "description": ""
+              "description": "Like unixTimeUtc, but moved by the server's time zone offset, so it matches the server's wall clock. Do not use it for Discord timestamps."
             }
           ]
         }
@@ -4123,7 +4231,9 @@ const SER_TRUTH_TABLE = {
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "The duration is too long. The longest possible duration is about 10 million days."
+      ]
     },
     "Text.Contains": {
       "syntax": "Text.Contains \"text\" \"text_to_check_for\"",
@@ -4219,8 +4329,8 @@ const SER_TRUTH_TABLE = {
           "name": "length",
           "argumentKind": "IntArgument",
           "mustBeProvided": true,
-          "type": "Any whole number",
-          "description": null,
+          "type": "A whole number between 0 and 10000 (inclusive)",
+          "description": "The length the text should have after padding. Longer text is left as it is.",
           "defaultValue": null,
           "consumesRemainingValues": false,
           "syntax": "length",
@@ -4252,7 +4362,7 @@ const SER_TRUTH_TABLE = {
     },
     "Text.Replace": {
       "syntax": "Text.Replace \"value_to_perform_the_replacement_on\" \"text_to_replace\" \"replacement_text\"",
-      "description": "Replaces given values in a given text.",
+      "description": "Replaces every copy of a piece of text with another text. If the text to replace is empty, the original text is returned unchanged.",
       "subgroup": "Text",
       "essential": false,
       "additionalDescription": null,
@@ -4393,7 +4503,7 @@ const SER_TRUTH_TABLE = {
     },
     "AddTeslaIgnoreRule": {
       "syntax": "AddTeslaIgnoreRule @players \"remove_id\"? update?",
-      "description": "Sets the players that will be ignored by a tesla.",
+      "description": "Adds a rule that stops teslas from reacting to the given players. Earlier rules stay active.",
       "subgroup": "TeslaRule",
       "essential": false,
       "additionalDescription": null,
@@ -4450,7 +4560,7 @@ const SER_TRUTH_TABLE = {
     },
     "RemoveTeslaIgnoreRule": {
       "syntax": "RemoveTeslaIgnoreRule \"id_to_remove\"?",
-      "description": "Resets the list of players ignored by a tesla.",
+      "description": "Removes tesla ignore rules with the given ID, or all rules if no ID is given.",
       "subgroup": "TeslaRule",
       "essential": false,
       "additionalDescription": null,
@@ -5643,7 +5753,7 @@ const SER_TRUTH_TABLE = {
     },
     "GetWaveTimer": {
       "syntax": "GetWaveTimer wave_type",
-      "description": "Returns the duration of a given spawn wave.",
+      "description": "Returns how long until the given wave spawns.",
       "subgroup": "Respawn",
       "essential": false,
       "additionalDescription": "Will return 0s if the wave is not active or spawning.",
@@ -6649,7 +6759,7 @@ const SER_TRUTH_TABLE = {
           "argumentKind": "BoolArgument",
           "mustBeProvided": false,
           "type": "bool (true or false) value",
-          "description": null,
+          "description": "true: the mute lasts until the player leaves. false: the mute is saved and stays after reconnects and server restarts.",
           "defaultValue": "True",
           "consumesRemainingValues": false,
           "syntax": "is_temporary?",
@@ -6691,7 +6801,7 @@ const SER_TRUTH_TABLE = {
           "argumentKind": "BoolArgument",
           "mustBeProvided": false,
           "type": "bool (true or false) value",
-          "description": null,
+          "description": "true: also removes a saved mute, so it does not come back after a reconnect or restart. false: only removes the mute for now.",
           "defaultValue": "True",
           "consumesRemainingValues": false,
           "syntax": "revoke_permanent?",
@@ -6924,7 +7034,7 @@ const SER_TRUTH_TABLE = {
     },
     "SetGravity": {
       "syntax": "SetGravity @players gravity",
-      "description": "Changes player gravity.",
+      "description": "Changes player gravity. Normal gravity is 19.6.",
       "subgroup": "Player",
       "essential": false,
       "additionalDescription": null,
@@ -6966,7 +7076,7 @@ const SER_TRUTH_TABLE = {
     },
     "SetGroup": {
       "syntax": "SetGroup @players \"group\"",
-      "description": "Sets or removes group from specified players",
+      "description": "Sets or removes the Remote Admin group of the specified players.",
       "subgroup": "Player",
       "essential": false,
       "additionalDescription": null,
@@ -6993,7 +7103,7 @@ const SER_TRUTH_TABLE = {
           "argumentKind": "TextArgument",
           "mustBeProvided": true,
           "type": "Any text e.g. \"Hello, World!\"",
-          "description": "Name of the group or set to NONE if you want to remove group from specified players",
+          "description": "The group name from the server's Remote Admin config, or NONE to remove the group.",
           "defaultValue": null,
           "consumesRemainingValues": false,
           "syntax": "\"group\"",
@@ -9320,7 +9430,9 @@ const SER_TRUTH_TABLE = {
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "The item is no longer in a player's inventory (it was dropped, used or destroyed)."
+      ]
     },
     "AdvGiveItem": {
       "syntax": "AdvGiveItem @player_to_give_item item_type_to_add",
@@ -10777,7 +10889,8 @@ const SER_TRUTH_TABLE = {
       "errors": [
         "ConnectionError",
         "DataProcessingError",
-        "ProtocolError"
+        "ProtocolError",
+        "Response exceeded the configured maximum size."
       ]
     },
     "HTTP.Post": {
@@ -10955,7 +11068,7 @@ const SER_TRUTH_TABLE = {
     },
     "AddHume": {
       "syntax": "AddHume @players amount",
-      "description": "Adds hume shield to players. Do not confuse this method with SetHumeShieldMethod",
+      "description": "Adds hume shield to players, up to the player's max hume shield. Do not confuse this method with SetHumeShield. Humans and other roles without a hume shield have a max of 0, so nothing happens for them; use SetHumeShield for them first.",
       "subgroup": "Health",
       "essential": false,
       "additionalDescription": null,
@@ -11453,7 +11566,7 @@ const SER_TRUTH_TABLE = {
           "argumentKind": "FloatArgument",
           "mustBeProvided": true,
           "type": "Any number",
-          "description": null,
+          "description": "Health restored per second.",
           "defaultValue": null,
           "consumesRemainingValues": false,
           "syntax": "regeneration_rate",
@@ -11465,10 +11578,10 @@ const SER_TRUTH_TABLE = {
         },
         {
           "name": "regeneration duration",
-          "argumentKind": "FloatArgument",
+          "argumentKind": "DurationArgument",
           "mustBeProvided": true,
-          "type": "Any number",
-          "description": null,
+          "type": "Duration in format #ms, #s, #m, #h (e.g. 5s or 2m)",
+          "description": "How long the regeneration lasts, for example 10s.",
           "defaultValue": null,
           "consumesRemainingValues": false,
           "syntax": "regeneration_duration",
@@ -11719,8 +11832,8 @@ const SER_TRUTH_TABLE = {
       "errors": []
     },
     "UnlockElevator": {
-      "syntax": "UnlockElevator elevators",
-      "description": "Unlocks elevators.",
+      "syntax": "UnlockElevator elevators lockReason?",
+      "description": "Unlocks elevators. Without a lock reason, removes every lock, including warhead and lockdown locks.",
       "subgroup": "Elevator",
       "essential": false,
       "additionalDescription": null,
@@ -11740,6 +11853,33 @@ const SER_TRUTH_TABLE = {
           "enumDescription": null,
           "enumDescriptions": null,
           "isEnumFlags": false,
+          "options": null
+        },
+        {
+          "name": "lockReason",
+          "argumentKind": "EnumArgument`1",
+          "mustBeProvided": false,
+          "type": "DoorLockReason enum value - found using 'serhelp DoorLockReason' command. Use '|' character to provide multiple e.g. Val1|Val2|Val3",
+          "description": "Only remove this lock reason, matching the one used in LockElevator.",
+          "defaultValue": "every lock reason",
+          "consumesRemainingValues": false,
+          "syntax": "lockReason?",
+          "enumValues": [
+            "None",
+            "Regular079",
+            "Lockdown079",
+            "Warhead",
+            "AdminCommand",
+            "DecontLockdown",
+            "DecontEvacuate",
+            "SpecialDoorFeature",
+            "NoPower",
+            "Isolation",
+            "Lockdown2176"
+          ],
+          "enumDescription": null,
+          "enumDescriptions": null,
+          "isEnumFlags": true,
           "options": null
         }
       ],
@@ -12433,7 +12573,7 @@ const SER_TRUTH_TABLE = {
           "argumentKind": "ReferenceArgument`1",
           "mustBeProvided": false,
           "type": "a reference to DEmbed object.",
-          "description": "An list containing up to 10 rich embed objects.",
+          "description": "A list containing up to 10 rich embed objects.",
           "defaultValue": "none",
           "consumesRemainingValues": true,
           "syntax": "*embeds...?",
@@ -12775,7 +12915,7 @@ const SER_TRUTH_TABLE = {
       "errors": []
     },
     "Embed.CreateField": {
-      "syntax": "Embed.CreateField \"name\" \"value\" inline",
+      "syntax": "Embed.CreateField \"name\" \"value\" inline?",
       "description": "Creates a field object that can be used in discord embeds.",
       "subgroup": "Discord",
       "essential": false,
@@ -12816,12 +12956,12 @@ const SER_TRUTH_TABLE = {
         {
           "name": "inline",
           "argumentKind": "BoolArgument",
-          "mustBeProvided": true,
+          "mustBeProvided": false,
           "type": "bool (true or false) value",
           "description": "Determines if fields sit side-by-side.",
-          "defaultValue": null,
+          "defaultValue": "each field on its own line",
           "consumesRemainingValues": false,
-          "syntax": "inline",
+          "syntax": "inline?",
           "enumValues": null,
           "enumDescription": null,
           "enumDescriptions": null,
@@ -12832,7 +12972,7 @@ const SER_TRUTH_TABLE = {
       "errors": []
     },
     "Embed.CreateFooter": {
-      "syntax": "Embed.CreateFooter \"content\" \"icon_url\"",
+      "syntax": "Embed.CreateFooter \"content\" \"icon_url\"?",
       "description": "Creates a footer that can be used in discord embeds.",
       "subgroup": "Discord",
       "essential": false,
@@ -12858,12 +12998,12 @@ const SER_TRUTH_TABLE = {
         {
           "name": "icon url",
           "argumentKind": "TextArgument",
-          "mustBeProvided": true,
+          "mustBeProvided": false,
           "type": "Any text e.g. \"Hello, World!\"",
           "description": "Small square image next to the footer text.",
-          "defaultValue": null,
+          "defaultValue": "none",
           "consumesRemainingValues": false,
-          "syntax": "\"icon_url\"",
+          "syntax": "\"icon_url\"?",
           "enumValues": null,
           "enumDescription": null,
           "enumDescriptions": null,
@@ -13022,7 +13162,7 @@ const SER_TRUTH_TABLE = {
     },
     "Dict.Add": {
       "syntax": "Dict.Add *dictionary key value",
-      "description": "Adds a key-value pair to a dictionary.",
+      "description": "Adds a key-value pair to a dictionary. If the key is already there, its value is replaced.",
       "subgroup": "Dictionary",
       "essential": false,
       "additionalDescription": null,
@@ -13344,7 +13484,8 @@ const SER_TRUTH_TABLE = {
         }
       ],
       "errors": [
-        "The database name is invalid or resolves outside the SER database directory."
+        "The database name is invalid or resolves outside the SER database directory.",
+        "The database file could not be created, for example because the disk is full or the folder is read-only."
       ]
     },
     "DB.Exists": {
@@ -13846,7 +13987,7 @@ const SER_TRUTH_TABLE = {
     },
     "CRole.CreateSpawnBracket": {
       "syntax": "CRole.CreateSpawnBracket lower_bound upper_bound amount_to_spawn",
-      "description": "Creates a spawn bracket for a the bracket spawn system.",
+      "description": "Creates a spawn bracket for the bracket spawn system.",
       "subgroup": "CustomRole",
       "essential": false,
       "additionalDescription": "Example: If you define a bracket with lower bound 3 and upper bound 5, and amount to spawn 2, then if there are 3 to 5 players that can be converted to a custom role, then 2 of them will be converted. If the players available to convert exceed the range of 3 to 5, then this bracket is ignored.",
@@ -14183,7 +14324,7 @@ const SER_TRUTH_TABLE = {
       "description": "Tries to get a value from a config.",
       "subgroup": "Config",
       "essential": false,
-      "additionalDescription": "It's advised that you set the 'default value' argument if you don't want an error to occur if no key is found.",
+      "additionalDescription": "Unquoted numbers and true/false come back as numbers and true/false; put a value in quotes to get it as text. It's advised that you set the 'default value' argument if you don't want an error to occur if no key is found.",
       "requiredFramework": null,
       "returns": "unknown value",
       "arguments": [
@@ -14263,7 +14404,9 @@ const SER_TRUTH_TABLE = {
         }
       ],
       "errors": [
-        "The config name resolves outside the SER custom config directory."
+        "The config name resolves outside the SER custom config directory.",
+        "The config file is not valid YAML.",
+        "The config file could not be read."
       ]
     },
     "Command": {
@@ -14477,7 +14620,7 @@ const SER_TRUTH_TABLE = {
       "description": "Adds a value to a collection variable",
       "subgroup": "CollectionVariable",
       "essential": false,
-      "additionalDescription": "If value is a CollectionValue, it will nest the collection inside the collection variable. Use JoinCollections for combining collection values.",
+      "additionalDescription": "If value is a CollectionValue, it will nest the collection inside the collection variable. Use Coll.Join for combining collection values.",
       "requiredFramework": null,
       "returns": null,
       "arguments": [
@@ -14581,7 +14724,9 @@ const SER_TRUTH_TABLE = {
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "There is no value at the provided index."
+      ]
     },
     "Coll.Remove": {
       "syntax": "Coll.Remove collection_variable value_to_remove amount_of_matches_to_remove?",
@@ -14749,7 +14894,7 @@ const SER_TRUTH_TABLE = {
           "name": "glitch scale",
           "argumentKind": "FloatArgument",
           "mustBeProvided": false,
-          "type": "A number between 0 and 1 (inclusive)",
+          "type": "A number between 0% and 100% (inclusive)",
           "description": "The amount of glitching to apply to the announcement, from 0% to 100%",
           "defaultValue": "0%",
           "consumesRemainingValues": false,
@@ -14786,7 +14931,7 @@ const SER_TRUTH_TABLE = {
       "errors": []
     },
     "PlayerCassie": {
-      "syntax": "PlayerCassie @players mode \"message\" \"subtitles\"?",
+      "syntax": "PlayerCassie @players mode \"message\" \"subtitles\"? glitch_scale?",
       "description": "Makes a CASSIE announcement to specified players only.",
       "subgroup": "CASSIE",
       "essential": false,
@@ -14857,6 +15002,21 @@ const SER_TRUTH_TABLE = {
           "defaultValue": "empty",
           "consumesRemainingValues": false,
           "syntax": "\"subtitles\"?",
+          "enumValues": null,
+          "enumDescription": null,
+          "enumDescriptions": null,
+          "isEnumFlags": false,
+          "options": null
+        },
+        {
+          "name": "glitch scale",
+          "argumentKind": "FloatArgument",
+          "mustBeProvided": false,
+          "type": "A number between 0% and 100% (inclusive)",
+          "description": "How much the announcement glitches, from 0% (clean) to 100%.",
+          "defaultValue": "0%",
+          "consumesRemainingValues": false,
+          "syntax": "glitch_scale?",
           "enumValues": null,
           "enumDescription": null,
           "enumDescriptions": null,
@@ -15053,7 +15213,7 @@ const SER_TRUTH_TABLE = {
     },
     "Countdown": {
       "syntax": "Countdown @players duration \"title\"",
-      "description": "Creates a countdown using broadcasts.",
+      "description": "Creates a countdown using broadcasts. While it runs, it replaces any other broadcast the player sees.",
       "subgroup": "Broadcast",
       "essential": false,
       "additionalDescription": null,
@@ -15226,7 +15386,7 @@ const SER_TRUTH_TABLE = {
       "description": "Loads an audio file into the audio player.",
       "subgroup": "Audio",
       "essential": false,
-      "additionalDescription": "SER is using 'AudioPlayerApi' to manage audio. \nThis method does not error using SER's system, most audio errors will be logged by AudioPlayerApi to the console.\nYour .ogg file MUST BE:\n- 48kHz\n- single (mono) channel\n- medium quality",
+      "additionalDescription": "SER is using 'AudioPlayerApi' to manage audio.\nStops with an error if the file is missing or cannot be loaded. More detail is printed to the console by AudioPlayerApi.\nLoading reads the whole file at once, and the server pauses while it does. Long files can cause a\nnoticeable freeze, so load clips when the round starts or while waiting for players, not during gameplay.\nYour .ogg file MUST BE:\n- 48kHz\n- single (mono) channel\n- medium quality",
       "requiredFramework": null,
       "returns": null,
       "arguments": [
@@ -15426,10 +15586,12 @@ const SER_TRUTH_TABLE = {
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "A speaker with this name already exists."
+      ]
     },
     "Speaker.CreateOnPosition": {
-      "syntax": "Speaker.CreateOnPosition \"speaker_name\" x y z volume? min_distance? max_distance? is_stereo? @target_players? update_target_players?",
+      "syntax": "Speaker.CreateOnPosition \"speaker_name\" x y z volume? min_distance? max_distance? is_3D? @target_players? update_target_players?",
       "description": "Creates a speaker in a specified XYZ position.",
       "subgroup": "Audio",
       "essential": false,
@@ -15543,14 +15705,14 @@ const SER_TRUTH_TABLE = {
           "options": null
         },
         {
-          "name": "is stereo",
+          "name": "is 3D",
           "argumentKind": "BoolArgument",
           "mustBeProvided": false,
           "type": "bool (true or false) value",
-          "description": "Whether the audio will be 3D.",
+          "description": "true: the sound comes from the speaker and gets quieter with distance. false: everyone in range hears it at the same volume.",
           "defaultValue": "True",
           "consumesRemainingValues": false,
-          "syntax": "is_stereo?",
+          "syntax": "is_3D?",
           "enumValues": null,
           "enumDescription": null,
           "enumDescriptions": null,
@@ -15588,10 +15750,12 @@ const SER_TRUTH_TABLE = {
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "A speaker with this name already exists."
+      ]
     },
     "Speaker.CreatePlayerAttached": {
-      "syntax": "Speaker.CreatePlayerAttached @player_to_attach \"speaker_name\" volume? min_distance? max_distance? is_stereo? @target_players? update_target_players?",
+      "syntax": "Speaker.CreatePlayerAttached @player_to_attach \"speaker_name\" volume? min_distance? max_distance? is_3D? @target_players? update_target_players?",
       "description": "Creates a speaker attached to a player to play audio through.",
       "subgroup": "Audio",
       "essential": false,
@@ -15675,14 +15839,14 @@ const SER_TRUTH_TABLE = {
           "options": null
         },
         {
-          "name": "is stereo",
+          "name": "is 3D",
           "argumentKind": "BoolArgument",
           "mustBeProvided": false,
           "type": "bool (true or false) value",
-          "description": "Whether the audio will be 3D.",
+          "description": "true: the sound comes from the speaker and gets quieter with distance. false: everyone in range hears it at the same volume.",
           "defaultValue": "True",
           "consumesRemainingValues": false,
-          "syntax": "is_stereo?",
+          "syntax": "is_3D?",
           "enumValues": null,
           "enumDescription": null,
           "enumDescriptions": null,
@@ -15721,12 +15885,13 @@ const SER_TRUTH_TABLE = {
         }
       ],
       "errors": [
-        "Player does not have a model to attach a speaker to."
+        "Player does not have a model to attach a speaker to.",
+        "A speaker with this name already exists."
       ]
     },
     "Speaker.Destroy": {
       "syntax": "Speaker.Destroy \"speaker_name\"",
-      "description": "Destroys a speaker.",
+      "description": "Destroys a speaker. Its name can be used for a new speaker right away.",
       "subgroup": "Audio",
       "essential": false,
       "additionalDescription": null,
@@ -19277,7 +19442,7 @@ const SER_TRUTH_TABLE = {
       "description": "Starts a vote and waits until it is completed.",
       "subgroup": "Callvote",
       "essential": false,
-      "additionalDescription": "It also returns the option key that won. If it was a tie, \"tie\" will be returned.",
+      "additionalDescription": "Returns the option key that won. If it was a tie, \"tie\" is returned. If nobody voted, or the vote was stopped early, \"none\" is returned. If another vote is running and the Callvote queue is on, this waits for that vote too.",
       "requiredFramework": "Callvote",
       "returns": "text value",
       "arguments": [
@@ -19327,11 +19492,15 @@ const SER_TRUTH_TABLE = {
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "Another vote is already running and the Callvote queue is off.",
+        "The Callvote vote queue is full or paused.",
+        "The asking player has already started the most votes allowed this round."
+      ]
     },
     "Vote.Start": {
       "syntax": "Vote.Start \"question\" @player_asking? *options...",
-      "description": "Starts a vote.",
+      "description": "Starts a vote. The script does not wait for the result.",
       "subgroup": "Callvote",
       "essential": false,
       "additionalDescription": null,
@@ -19384,7 +19553,11 @@ const SER_TRUTH_TABLE = {
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "Another vote is already running and the Callvote queue is off.",
+        "The Callvote vote queue is full or paused.",
+        "The asking player has already started the most votes allowed this round."
+      ]
     }
   },
   "keywords": {
@@ -19394,7 +19567,7 @@ const SER_TRUTH_TABLE = {
       "description": "Runs everything inside the statement, and if something throws an exception (error), the error will not terminate the script. If there is an 'on_error' statement, it will be executed.",
       "arguments": [],
       "argumentDetails": [],
-      "example": "&collection = Coll.Empty\nattempt\n    Print {Coll.Fetch &collection 2}\nend\n\n# The error is handled by on_error when one is present.\non_error with $message\n    Print \"Handled: {$message}\"\nend",
+      "example": "# This collection is empty, so fetching its second value fails.\n&collection = Coll.Create\nattempt\n    Print {Coll.Fetch &collection 2}\n# The error is handled by on_error when one is present.\non_error with $message\n    Print \"Handled: {$message}\"\nend",
       "isStatement": true,
       "extendsSignal": null,
       "allowedSignals": "ThrewException"
@@ -19405,7 +19578,7 @@ const SER_TRUTH_TABLE = {
       "description": "Makes a given loop or function (that the 'break' keyword is inside) act as it has completely ended its execution (\"breaks\" free from the loop/function)",
       "arguments": [],
       "argumentDetails": [],
-      "example": "# the execution will \"break\" free after the third iteration\nrepeat 10 with $iteration\n    if {$iteration is 3}\n        break\n    end\n    Print \"iteration {$iteration}\"\nend",
+      "example": "# the execution will \"break\" free after the third iteration\nrepeat 10 with $iteration\n    if $iteration is 3\n        break\n    end\n    Print \"iteration {$iteration}\"\nend",
       "isStatement": false,
       "extendsSignal": null,
       "allowedSignals": null
@@ -19649,7 +19822,7 @@ const SER_TRUTH_TABLE = {
       "description": "Catches an exception thrown inside of an 'attempt' statement.",
       "arguments": [],
       "argumentDetails": [],
-      "example": "&collection = Coll.Empty\nattempt\n    Print {Coll.Fetch &collection 2}\n    Print \"This line is skipped after the error.\"\non_error with $message $type\n    Print \"Message: {$message}\"\n    Print \"Type: {$type}\"\nend",
+      "example": "# This collection is empty, so fetching its second value fails.\n&collection = Coll.Create\nattempt\n    Print {Coll.Fetch &collection 2}\n    Print \"This line is skipped after the error.\"\non_error with $message $type\n    Print \"Message: {$message}\"\n    Print \"Type: {$type}\"\nend",
       "isStatement": true,
       "extendsSignal": "ThrewException",
       "allowedSignals": null
@@ -19728,7 +19901,7 @@ const SER_TRUTH_TABLE = {
           "consumesRemainingValues": false
         }
       ],
-      "example": "func $IsAdult with $age\n    return age >= 18\nend\n\n$adult = run $IsAdult 16\nif $adult\n    Print \"You are an adult.\"\nend",
+      "example": "func $IsAdult with $age\n    return $age >= 18\nend\n\n$adult = run $IsAdult 16\nif $adult\n    Print \"You are an adult.\"\nend",
       "isStatement": false,
       "extendsSignal": null,
       "allowedSignals": null
@@ -30556,10 +30729,42 @@ const SER_TRUTH_TABLE = {
       });
   }
 
+  // Inside quoted SER text, a backtick makes the next character plain text.
+  const SER_TEXT_ESCAPE = "`";
+
+  function escapeSerTextCharacters(text) {
+    return text.replace(/[`"{}]/g, character => SER_TEXT_ESCAPE + character);
+  }
+
+  function matchingBrace(text, start) {
+    let depth = 0;
+    for (let index = start; index < text.length; index++) {
+      if (text[index] === "{") depth++;
+      else if (text[index] === "}" && --depth === 0) return index;
+    }
+    return -1;
+  }
+
+  // Turns text typed by a person into the inside of a quoted SER text value, so
+  // players see exactly what was typed. Quotes, braces and backticks get a
+  // backtick escape. A complete {...} group also gets a leading "~", because
+  // SER would otherwise run it as an expression when the text is shown.
+  // Line breaks become SER's <br> tag, since a script line cannot contain one.
   function escapeSerText(value) {
-    return String(value ?? "")
-      .replace(/~/g, "~~")
-      .replace(/"/g, "~\"");
+    const text = String(value ?? "").replace(/\r\n?|\n/g, "<br>");
+    let result = "";
+    for (let index = 0; index < text.length; index++) {
+      if (text[index] === "{") {
+        const end = matchingBrace(text, index);
+        if (end > index) {
+          result += "~" + escapeSerTextCharacters(text.slice(index, end + 1));
+          index = end;
+          continue;
+        }
+      }
+      result += escapeSerTextCharacters(text[index]);
+    }
+    return result;
   }
 
   function withoutQuotedText(line) {
@@ -30569,12 +30774,12 @@ const SER_TRUTH_TABLE = {
     for (const character of String(line || "")) {
       if (escaped) {
         escaped = false;
-        if (!quoted) result += character;
+        result += " ";
         continue;
       }
-      if (character === "~") {
+      if (quoted && character === SER_TEXT_ESCAPE) {
         escaped = true;
-        if (!quoted) result += " ";
+        result += " ";
         continue;
       }
       if (character === "\"") {
@@ -30587,17 +30792,66 @@ const SER_TRUTH_TABLE = {
     return result;
   }
 
-  function validateGeneratedCode(code) {
+  // Index where a trailing comment starts, ignoring "#" inside quoted text,
+  // or -1 when the line has no comment.
+  function commentStart(line) {
+    const match = /(^|\s)#/.exec(withoutQuotedText(line));
+    return match ? match.index + match[1].length : -1;
+  }
+
+  const FALLBACK_FLAGS_WITH_REQUIRED_NAME = Object.freeze([
+    "CustomCommand",
+    "OnCustomTrigger",
+    "OnCRole",
+    "OnEvent",
+    "OnPMER",
+    "OnUCR"
+  ]);
+
+  const EVENT_FLAG_LISTS = Object.freeze({
+    OnEvent: "events",
+    OnPMER: "pmerEvents",
+    OnUCR: "ucrEvents"
+  });
+
+  // Wording differs by where the problem is shown: Blocks users never see the
+  // generated text as something they typed, text-editor users do.
+  const MESSAGES = Object.freeze({
+    blocks: {
+      missingValue: () => "A required block input is still empty.",
+      missingFlagArgument: () => "This entry point needs a name or event.",
+      unclosed: keyword => `The '${keyword}' block is missing its end.`
+    },
+    text: {
+      missingValue: () => "Replace ... with a real value.",
+      missingFlagArgument: (flag, example, argumentName) => example
+        ? `Add the ${argumentName || "name"} after ${flag}, for example: ${example}`
+        : `Add the ${argumentName || "name"} after ${flag}.`,
+      unclosed: keyword => `Add an end line to close this ${keyword}.`
+    }
+  });
+
+  function validateGeneratedCode(code, options = {}) {
     const source = String(code || "");
     const diagnostics = [];
     const lines = source.split(/\r?\n/);
+    const host = options.host === "text" ? "text" : "blocks";
+    const messages = MESSAGES[host];
+    const manifest = options.manifest || null;
+    const flagsWithRequiredName = manifest?.flags
+      ? Object.entries(manifest.flags)
+        .filter(([, flag]) => flag?.inlineArgument?.required)
+        .map(([name]) => name)
+      : FALLBACK_FLAGS_WITH_REQUIRED_NAME;
 
-    if (!source.trim() || source.trimStart().startsWith("# Drag blocks")) {
-      diagnostics.push({
-        severity: "info",
-        code: "empty-workspace",
-        message: "Add a starter block to generate a script."
-      });
+    if (!source.trim()) {
+      if (host === "blocks") {
+        diagnostics.push({
+          severity: "info",
+          code: "empty-workspace",
+          message: "Add a starter block to generate a script."
+        });
+      }
       return diagnostics;
     }
 
@@ -30610,23 +30864,71 @@ const SER_TRUTH_TABLE = {
           severity: "error",
           code: "missing-value",
           line: lineNumber,
-          message: "A required block input is still empty."
+          message: messages.missingValue()
         });
       }
-      if (/^\s*!--\s+(CustomCommand|OnCustomTrigger|OnCRole|OnPMER|OnUCR)\s*$/.test(line)) {
+
+      if (/^\s*!--[^\s]/.test(codeOnly)) {
         diagnostics.push({
           severity: "error",
-          code: "missing-flag-argument",
+          code: "flag-needs-space",
           line: lineNumber,
-          message: "This entry point needs a name or event."
+          message: "Put a space after !--, like this: !-- OnEvent RoundStarted"
+        });
+      } else if (/^\s*--[A-Za-z]/.test(codeOnly)) {
+        diagnostics.push({
+          severity: "error",
+          code: "flag-needs-space",
+          line: lineNumber,
+          message: "Put a space after --, like this: -- cooldown 5s"
         });
       }
-      if (/^\s*run\s+\S+\s+with(?:\s|$)/.test(line)) {
+
+      const flagLine = codeOnly.match(/^\s*!--\s+(\S+)(?:\s+(\S+))?/);
+      if (flagLine) {
+        const [, flagName, flagValue] = flagLine;
+        const flag = manifest?.flags?.[flagName];
+        if (!flagValue && flagsWithRequiredName.includes(flagName)) {
+          diagnostics.push({
+            severity: "error",
+            code: "missing-flag-argument",
+            line: lineNumber,
+            message: messages.missingFlagArgument(
+              flagName,
+              flag?.inlineArgument?.example,
+              flag?.inlineArgument?.name
+                ?.replace(/([a-z])([A-Z])/g, "$1 $2")
+                .toLowerCase()
+            )
+          });
+        }
+        if (manifest?.flags && !hasOwn(manifest.flags, flagName)) {
+          diagnostics.push({
+            severity: "warning",
+            code: "unknown-flag",
+            line: lineNumber,
+            message: `SER has no flag called ${flagName}. Check the spelling and capital letters.`
+          });
+        }
+        const eventList = EVENT_FLAG_LISTS[flagName];
+        if (flagValue && eventList && Array.isArray(manifest?.[eventList]) &&
+            manifest[eventList].length > 0 && !manifest[eventList].includes(flagValue)) {
+          diagnostics.push({
+            severity: "warning",
+            code: "unknown-event",
+            line: lineNumber,
+            message: `SER has no event called ${flagValue}. Check the spelling and capital letters, ` +
+              "or run serhelp events on the server to see every event."
+          });
+        }
+      }
+
+      if (/^\s*run\s+\S+\s+with(?:\s|$)/.test(codeOnly)) {
         diagnostics.push({
           severity: "error",
           code: "invalid-function-call",
           line: lineNumber,
-          message: "Function calls take arguments directly; remove the 'with' keyword."
+          message: "Remove 'with'. Put the function's values straight after its name, like: run $Add 1 2"
         });
       }
     });
@@ -30645,7 +30947,7 @@ const SER_TRUTH_TABLE = {
             severity: "warning",
             code: "forever-without-wait",
             line: statement.line,
-            message: "A forever loop should contain wait or wait_until."
+            message: "Add a wait or wait_until inside this forever loop. Without one, it can freeze the server."
           });
         }
       }
@@ -30656,7 +30958,7 @@ const SER_TRUTH_TABLE = {
         severity: "error",
         code: "unclosed-statement",
         line: statement.line,
-        message: `The '${statement.keyword}' block is missing its end.`
+        message: messages.unclosed(statement.keyword)
       });
     }
 
@@ -30679,6 +30981,7 @@ const SER_TRUTH_TABLE = {
     searchCatalog,
     escapeSerText,
     withoutQuotedText,
+    commentStart,
     validateGeneratedCode
   });
 });
@@ -30772,6 +31075,22 @@ const SER_TRUTH_TABLE = {
   ];
 
   const TARGET_LABELS = Object.fromEntries(TARGET_OPTIONS.map(([label, value]) => [value, label]));
+
+  const AUDIENCE_OPTIONS = [
+    ["player console", "player"],
+    ["Remote Admin", "remoteAdmin"],
+    ["server console", "server"]
+  ];
+
+  const DURATION_UNIT_OPTIONS = [
+    ["seconds", "s"],
+    ["minutes", "m"]
+  ];
+
+  function capitalise(text) {
+    const value = String(text || "");
+    return value.charAt(0).toUpperCase() + value.slice(1);
+  }
 
   function methodEnumValues(methodName, argumentIndex) {
     return SERLanguageCore.enumArgumentValues(SER_TRUTH_TABLE, methodName, argumentIndex);
@@ -30903,11 +31222,7 @@ const SER_TRUTH_TABLE = {
         .appendField("when a player uses")
         .appendField(new Blockly.FieldTextInput("heal"), "COMMAND")
         .appendField("from")
-        .appendField(new Blockly.FieldDropdown([
-          ["player console", "player"],
-          ["Remote Admin", "remoteAdmin"],
-          ["server console", "server"]
-        ]), "AUDIENCE");
+        .appendField(new Blockly.FieldDropdown(AUDIENCE_OPTIONS), "AUDIENCE");
       this.appendStatementInput("DO")
         .setCheck("SER_ACTION")
         .appendField("do");
@@ -30960,7 +31275,7 @@ const SER_TRUTH_TABLE = {
         this,
         "SER_SINGLE_PLAYER",
         COLOURS.players,
-        "Chooses one event or command player as a teleport destination."
+        "Chooses one event or command player, such as a teleport destination."
       );
     }
   };
@@ -30974,7 +31289,7 @@ const SER_TRUTH_TABLE = {
       this.appendDummyInput()
         .appendField("text")
         .appendField(new Blockly.FieldTextInput("Hello!"), "TEXT");
-      valueBlock(this, "String", COLOURS.values, "Text shown to a player.");
+      valueBlock(this, "String", COLOURS.values, "Text shown to a player, exactly as you type it.");
     }
   };
 
@@ -30986,10 +31301,7 @@ const SER_TRUTH_TABLE = {
     init() {
       this.appendDummyInput()
         .appendField(new Blockly.FieldNumber(5, 0.1, 3600, 0.1), "AMOUNT")
-        .appendField(new Blockly.FieldDropdown([
-          ["seconds", "s"],
-          ["minutes", "m"]
-        ]), "UNIT");
+        .appendField(new Blockly.FieldDropdown(DURATION_UNIT_OPTIONS), "UNIT");
       valueBlock(this, "SER_DURATION", COLOURS.values, "How long something lasts.");
     }
   };
@@ -31192,7 +31504,7 @@ const SER_TRUTH_TABLE = {
       this.appendValueInput("TARGET")
         .setCheck("SER_PLAYER")
         .appendField("clear the inventory of");
-      statementBlock(this, COLOURS.actions, "Destroys every item in the chosen players' inventories.");
+      statementBlock(this, COLOURS.actions, "Removes every item and all ammo from the chosen players.");
     }
   };
 
@@ -31302,7 +31614,7 @@ const SER_TRUTH_TABLE = {
   Blockly.Blocks.ser_stop = {
     init() {
       this.appendDummyInput().appendField("stop this script");
-      statementBlock(this, COLOURS.timing, "Stops this section immediately.");
+      statementBlock(this, COLOURS.timing, "Stops the script here. Blocks below it don't run.");
     }
   };
 
@@ -31475,10 +31787,62 @@ const SER_TRUTH_TABLE = {
     startHats: true
   });
 
+  // The standalone build embeds Blockly's icons and cursors here, so the single
+  // HTML file works without a media folder next to it. The VS Code build leaves
+  // this empty and serves the media folder instead.
+  const INLINE_MEDIA = null;
+  const inlineMedia = INLINE_MEDIA && typeof INLINE_MEDIA === "object" ? INLINE_MEDIA : null;
+  const MEDIA_PATH = inlineMedia ? "ser-inline-media/" : "__SER_WEBVIEW_MEDIA__/";
+
+  function useInlineMedia(value) {
+    if (!inlineMedia || typeof value !== "string" || !value.startsWith(MEDIA_PATH)) return null;
+    return inlineMedia[value.slice(MEDIA_PATH.length)] || null;
+  }
+
+  function inlineMediaIn(root) {
+    if (!inlineMedia || !root?.querySelectorAll) return;
+    const images = root.matches?.("image") ? [root] : [];
+    for (const image of [...images, ...root.querySelectorAll("image")]) {
+      for (const attribute of ["href", "xlink:href"]) {
+        const replacement = useInlineMedia(image.getAttribute(attribute));
+        if (!replacement) continue;
+        if (attribute === "href") image.setAttribute("href", replacement);
+        else image.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", replacement);
+      }
+    }
+  }
+
+  function inlineMediaInStyles() {
+    if (!inlineMedia) return;
+    for (const style of document.querySelectorAll("style")) {
+      if (!style.textContent.includes(MEDIA_PATH)) continue;
+      style.textContent = style.textContent.replace(
+        /ser-inline-media\/([A-Za-z0-9._-]+)/g,
+        (match, name) => inlineMedia[name] || match
+      );
+    }
+  }
+
+  if (inlineMedia && typeof MutationObserver === "function") {
+    new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === "attributes") inlineMediaIn(record.target);
+        for (const node of record.addedNodes || []) {
+          if (node.nodeType === 1) inlineMediaIn(node);
+        }
+      }
+    }).observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["href", "xlink:href"]
+    });
+  }
+
   const workspace = Blockly.inject("blocklyDiv", {
     toolbox,
     theme: SERLearningTheme,
-    media: "__SER_WEBVIEW_MEDIA__/",
+    media: MEDIA_PATH,
     renderer: "zelos",
     sounds: false,
     trashcan: true,
@@ -31502,6 +31866,8 @@ const SER_TRUTH_TABLE = {
       scaleSpeed: 1.1
     }
   });
+  inlineMediaInStyles();
+  inlineMediaIn(document.body);
 
   const elements = {
     codeOutput: document.getElementById("codeOutput"),
@@ -31509,39 +31875,159 @@ const SER_TRUTH_TABLE = {
     statusBadge: document.getElementById("statusBadge"),
     copy: document.getElementById("copyBtn"),
     download: document.getElementById("downloadBtn"),
+    downloadHint: document.getElementById("downloadHint"),
     scriptName: document.getElementById("scriptName"),
     projectFile: document.getElementById("projectFileInput"),
     recipeDialog: document.getElementById("recipeDialog"),
     recipeGrid: document.getElementById("recipeGrid"),
+    restorePrevious: document.getElementById("restorePreviousBtn"),
+    downloadBroken: document.getElementById("downloadBrokenBtn"),
     lessonTitle: document.getElementById("lessonTitle"),
     lessonText: document.getElementById("lessonText"),
     lessonTip: document.getElementById("lessonTip"),
     emptyButton: document.getElementById("emptyWorkspaceButton"),
-    toast: document.getElementById("toast")
+    tryItPanel: document.getElementById("tryItPanel"),
+    tryItSteps: document.getElementById("tryItSteps"),
+    toast: document.getElementById("toast"),
+    toastText: document.getElementById("toastText"),
+    toastAction: document.getElementById("toastAction")
   };
 
   let autosaveTimer = null;
   let toastTimer = null;
+  let toastActionHandler = null;
 
-  function showToast(message) {
+  // A toast can carry one action, such as "Undo". Toasts with next steps stay
+  // up longer so there is time to read them.
+  function showToast(message, options = {}) {
     clearTimeout(toastTimer);
-    elements.toast.textContent = message;
+    elements.toastText.textContent = message;
+    toastActionHandler = options.action?.run || null;
+    elements.toastAction.hidden = !toastActionHandler;
+    elements.toastAction.textContent = options.action?.label || "";
+    elements.toast.classList.toggle("has-action", Boolean(toastActionHandler));
     elements.toast.classList.add("visible");
-    toastTimer = setTimeout(() => elements.toast.classList.remove("visible"), 1800);
+    const duration = options.duration || (toastActionHandler ? 9000 : 2500);
+    toastTimer = setTimeout(hideToast, duration);
+  }
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    elements.toast.classList.remove("visible", "has-action");
+    toastActionHandler = null;
+  }
+
+  elements.toastAction.addEventListener("click", () => {
+    const run = toastActionHandler;
+    hideToast();
+    run?.();
+  });
+
+  // In VS Code, alert, confirm and prompt are blocked inside the Blocks panel,
+  // so the extension shows them instead. In a browser, the normal dialogs work.
+  const pendingHostReplies = new Map();
+  let nextHostRequest = 0;
+
+  function askHost(message) {
+    const id = ++nextHostRequest;
+    editorHost.postMessage({ ...message, id });
+    return new Promise(resolve => pendingHostReplies.set(id, resolve));
+  }
+
+  function hostDialog(kind, message, options = {}) {
+    const text = String(message ?? "");
+    if (!editorHost) {
+      if (kind === "confirm") return Promise.resolve(window.confirm(text));
+      if (kind === "prompt") return Promise.resolve(window.prompt(text, options.defaultValue ?? ""));
+      window.alert(text);
+      return Promise.resolve();
+    }
+    return askHost({
+      type: "dialog",
+      kind,
+      message: text,
+      defaultValue: options.defaultValue ?? "",
+      confirmLabel: options.confirmLabel || "OK"
+    });
+  }
+
+  window.addEventListener("message", event => {
+    const message = event.data;
+    if (!editorHost || !message || typeof message !== "object") return;
+    if (message.type === "hostReply" && pendingHostReplies.has(message.id)) {
+      const resolve = pendingHostReplies.get(message.id);
+      pendingHostReplies.delete(message.id);
+      resolve(message.value);
+    }
+  });
+
+  if (Blockly.dialog?.setConfirm) {
+    Blockly.dialog.setConfirm((message, callback) => {
+      hostDialog("confirm", message).then(result => callback(Boolean(result)));
+    });
+    Blockly.dialog.setAlert((message, callback) => {
+      hostDialog("alert", message).then(() => callback?.());
+    });
+    Blockly.dialog.setPrompt((message, defaultValue, callback) => {
+      hostDialog("prompt", message, { defaultValue }).then(result => callback(result ?? null));
+    });
+  }
+
+  // Saved work lives in the browser's storage. In VS Code it lives in the
+  // panel's state and is also kept by the extension, so it survives closing
+  // the panel. "previous" holds the blocks replaced most recently, and
+  // "broken" holds saved blocks that this version could not open.
+  const STORAGE_KEYS = Object.freeze({
+    autosave: AUTOSAVE_KEY,
+    previous: `${AUTOSAVE_KEY}.previous`,
+    broken: `${AUTOSAVE_KEY}.broken`
+  });
+  const hostStorage = editorHost
+    ? { ...(typeof SER_HOST_STORAGE === "object" && SER_HOST_STORAGE ? SER_HOST_STORAGE : {}) }
+    : null;
+
+  function readStored(slot) {
+    try {
+      if (editorHost) {
+        const state = editorHost.getState() || {};
+        return Object.prototype.hasOwnProperty.call(state, slot) ? state[slot] : hostStorage[slot] ?? null;
+      }
+      return localStorage.getItem(STORAGE_KEYS[slot]);
+    } catch {
+      return null;
+    }
+  }
+
+  function writeStored(slot, value) {
+    try {
+      if (editorHost) {
+        editorHost.setState({ ...(editorHost.getState() || {}), [slot]: value ?? null });
+        hostStorage[slot] = value ?? null;
+        editorHost.postMessage({ type: "storage", slot, value: value ?? null });
+        return;
+      }
+      if (value == null) localStorage.removeItem(STORAGE_KEYS[slot]);
+      else localStorage.setItem(STORAGE_KEYS[slot], value);
+    } catch {
+      // Browser storage may be unavailable inside a hardened editor host.
+    }
   }
 
   function safeFilename(value, extension) {
-    const base = String(value || "my-first-script")
-      .replace(/\.[^.]+$/, "")
-      .replace(/[^a-zA-Z0-9_-]+/g, "-")
+    const base = String(value || "")
+      .trim()
+      .replace(/\.ser\.blocks\.json$|\.(?:ser|txt|json)$/i, "")
+      .replace(/[^\p{L}\p{N}_-]+/gu, "-")
       .replace(/^-+|-+$/g, "") || "my-first-script";
     return `${base}.${extension}`;
   }
 
-  function downloadText(filename, text, contentType) {
+  // Returns true when the file was saved. In VS Code the person can still
+  // cancel the save dialog.
+  async function downloadText(filename, text, contentType) {
     if (editorHost) {
-      editorHost.postMessage({ type: "saveFile", filename, text, contentType });
-      return;
+      const result = await askHost({ type: "saveFile", filename, text, contentType });
+      return Boolean(result?.saved);
     }
     const blob = new Blob([text], { type: contentType });
     const url = URL.createObjectURL(blob);
@@ -31550,6 +32036,7 @@ const SER_TRUTH_TABLE = {
     anchor.download = filename;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 0);
+    return true;
   }
 
   function getWorkspaceState() {
@@ -31561,16 +32048,11 @@ const SER_TRUTH_TABLE = {
     };
   }
 
+  // Checks the whole project before anything on screen changes, so a damaged
+  // or newer file can never wipe the current blocks.
   function loadWorkspaceState(project) {
-    if (!project || project.format !== PROJECT_FORMAT || !project.workspace) {
-      if (project?.format === "ser-blockly-project") {
-        throw new Error(
-          "This project was made with the older all-features editor. " +
-          "SER Blocks now uses a smaller beginner block set, so that file cannot be opened here."
-        );
-      }
-      throw new Error("This is not a valid SER Blocks project.");
-    }
+    const problem = projectProblem(project);
+    if (problem) throw new Error(problem);
     workspace.clear();
     Blockly.serialization.workspaces.load(project.workspace, workspace);
     elements.scriptName.value = project.scriptName || "my-first-script";
@@ -31578,17 +32060,62 @@ const SER_TRUTH_TABLE = {
   }
 
   function saveAutosave() {
-    try {
-      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(getWorkspaceState()));
-    } catch {
-      // Browser storage may be unavailable inside a hardened editor host.
-    }
+    clearTimeout(autosaveTimer);
+    writeStored("autosave", JSON.stringify(getWorkspaceState()));
   }
 
   function scheduleAutosave(event) {
     if (event?.isUiEvent) return;
     clearTimeout(autosaveTimer);
     autosaveTimer = setTimeout(saveAutosave, 250);
+  }
+
+  // Keeps the current blocks in the backup slot before they are replaced.
+  function backUpCurrentBlocks() {
+    if (workspace.getAllBlocks(false).length === 0) return false;
+    writeStored("previous", JSON.stringify(getWorkspaceState()));
+    updateRecoveryButtons();
+    return true;
+  }
+
+  const undoReplace = {
+    label: "Undo",
+    run: () => restorePreviousBlocks()
+  };
+
+  function restorePreviousBlocks() {
+    const saved = readStored("previous");
+    if (!saved) return;
+    let project;
+    try {
+      project = JSON.parse(saved);
+      const problem = projectProblem(project);
+      if (problem) throw new Error(problem);
+    } catch (error) {
+      hostDialog("alert", error.message || "Your last blocks could not be brought back.");
+      return;
+    }
+    // Swap, so the blocks being replaced now can be brought back too.
+    const current = workspace.getAllBlocks(false).length > 0
+      ? JSON.stringify(getWorkspaceState())
+      : null;
+    loadWorkspaceState(project);
+    writeStored("previous", current);
+    saveAutosave();
+    showLesson(null);
+    updateRecoveryButtons();
+    if (elements.recipeDialog.open) elements.recipeDialog.close();
+    showToast("Brought back your last blocks.");
+  }
+
+  function updateRecoveryButtons() {
+    elements.restorePrevious.hidden = !readStored("previous");
+    elements.downloadBroken.hidden = !readStored("broken");
+  }
+
+  async function confirmReplace(message, confirmLabel = "Replace") {
+    if (workspace.getAllBlocks(false).length === 0) return true;
+    return Boolean(await hostDialog("confirm", message, { confirmLabel }));
   }
 
   function entryAncestor(block) {
@@ -31626,8 +32153,108 @@ const SER_TRUTH_TABLE = {
     return false;
   }
 
+  function isInsideIf(block) {
+    let current = block.getSurroundParent();
+    while (current) {
+      if (current.type === "ser_if") return true;
+      current = current.getSurroundParent();
+    }
+    return false;
+  }
+
+  // Actions that make their own event happen again. Inside that event they
+  // start the script again, over and over.
+  const SELF_TRIGGERING_ACTIONS = Object.freeze({
+    ChangedRole: {
+      type: "ser_set_role",
+      error: "Changing a role here starts “when a player changes role” again, over and over, " +
+        "which can freeze the server. Use a different event, or put this block inside an “if” " +
+        "that checks the player's role first.",
+      warning: "Changing a role here starts “when a player changes role” again. " +
+        "Make sure the “if” check is false for the new role, or the script repeats forever."
+    },
+    Hurt: {
+      type: "ser_damage",
+      error: "Hurting players here starts “when a player is hurt” again, over and over, " +
+        "until they die. Use a different event, or put this block inside an “if”.",
+      warning: "Hurting players here starts “when a player is hurt” again. " +
+        "Make sure the “if” check stops it from repeating."
+    }
+  });
+  const SELF_TRIGGER_TARGETS = new Set(["@evPlayer", "@all", "@alivePlayers", "@scpPlayers"]);
+
+  const DROPDOWN_CHOICES = Object.freeze({
+    ser_when_event: { EVENT: ["the event", EVENT_OPTIONS] },
+    ser_when_command: { AUDIENCE: ["the command place", AUDIENCE_OPTIONS] },
+    ser_target: { TARGET: ["the player choice", TARGET_OPTIONS] },
+    ser_single_player: { TARGET: ["the player choice", SINGLE_PLAYER_OPTIONS] },
+    ser_item: { ITEM: ["the item", ITEM_OPTIONS] },
+    ser_role: { ROLE: ["the role", ROLE_OPTIONS] },
+    ser_duration: { UNIT: ["the time unit", DURATION_UNIT_OPTIONS] }
+  });
+
+  function* projectBlocks(state) {
+    if (!state || typeof state !== "object") return;
+    yield state;
+    for (const input of Object.values(state.inputs || {})) {
+      yield* projectBlocks(input?.block);
+      yield* projectBlocks(input?.shadow);
+    }
+    yield* projectBlocks(state.next?.block);
+    yield* projectBlocks(state.next?.shadow);
+  }
+
+  // Returns a message saying why a saved project can't be opened, or null.
+  // Blockly would quietly swap an unknown dropdown choice for the first one,
+  // which changes what the script does, so those are refused too.
+  function projectProblem(project) {
+    const keepsBlocks = " Your current blocks were not changed.";
+    if (!project || typeof project !== "object" || project.format !== PROJECT_FORMAT || !project.workspace) {
+      if (project?.format === "ser-blockly-project") {
+        return "This project was made with the older all-features editor. " +
+          "SER Blocks now uses a smaller beginner block set, so that file can't be opened here." + keepsBlocks;
+      }
+      return "This file isn't a SER Blocks project. Open a file saved with “Save blocks”." + keepsBlocks;
+    }
+
+    const topBlocks = project.workspace.blocks?.blocks;
+    if (topBlocks !== undefined && !Array.isArray(topBlocks)) {
+      return "This SER Blocks project is damaged, so it can't be opened." + keepsBlocks;
+    }
+    for (const top of topBlocks || []) {
+      for (const state of projectBlocks(top)) {
+        if (!Blockly.Blocks[state.type]) {
+          return "This project uses blocks that this version of SER Blocks doesn't have. " +
+            "Open it in a newer version of SER Blocks." + keepsBlocks;
+        }
+        for (const [field, [kind, options]] of Object.entries(DROPDOWN_CHOICES[state.type] || {})) {
+          const value = state.fields?.[field];
+          if (value !== undefined && !options.some(option => option[1] === value)) {
+            return `This project uses ${kind} “${value}”, which this version of SER Blocks doesn't offer.` +
+              keepsBlocks;
+          }
+        }
+      }
+    }
+
+    const probe = new Blockly.Workspace();
+    Blockly.Events.disable();
+    try {
+      Blockly.serialization.workspaces.load(project.workspace, probe);
+    } catch {
+      return "This SER Blocks project is damaged, so it can't be opened." + keepsBlocks;
+    } finally {
+      probe.dispose();
+      Blockly.Events.enable();
+    }
+    return null;
+  }
+
   function workspaceDiagnostics(generatedCode) {
-    const diagnostics = SERLanguageCore.validateGeneratedCode(generatedCode);
+    // Empty inputs are found from the blocks below, which also covers inputs
+    // inside {...}, so the text check for "..." is not needed here.
+    const diagnostics = SERLanguageCore.validateGeneratedCode(generatedCode)
+      .filter(item => item.code !== "missing-value");
     const blocks = workspace.getAllBlocks(false);
     const entries = blocks.filter(block => ENTRY_TYPES.has(block.type));
 
@@ -31647,6 +32274,7 @@ const SER_TRUTH_TABLE = {
       diagnostics.push({
         severity: "error",
         code: "multiple-manual-entries",
+        blockId: manualEntries[1].id,
         message: "A script can have only one “when I run this script manually” block. " +
           "Put all its actions in one block, or save each one as a separate script."
       });
@@ -31654,6 +32282,7 @@ const SER_TRUTH_TABLE = {
       diagnostics.push({
         severity: "error",
         code: "mixed-manual-entry",
+        blockId: manualEntries[0].id,
         message: "“When I run this script manually” can't share a script with an event or command. " +
           "Save the manual part as a separate script."
       });
@@ -31664,6 +32293,7 @@ const SER_TRUTH_TABLE = {
         diagnostics.push({
           severity: "error",
           code: "empty-entry",
+          blockId: entry.id,
           message: "This “When” block has nothing to do yet. Add an action inside it."
         });
       }
@@ -31674,6 +32304,7 @@ const SER_TRUTH_TABLE = {
           diagnostics.push({
             severity: "error",
             code: "invalid-command-name",
+            blockId: entry.id,
             message: "Command names can use only letters, numbers, - and _."
           });
         }
@@ -31687,14 +32318,56 @@ const SER_TRUTH_TABLE = {
         diagnostics.push({
           severity: "error",
           code: "disconnected-block",
+          blockId: block.id,
           message: `Connect the loose “${block.toString(28, "…")}” block to a purple “When” block.`
         });
+      }
+
+      if (entry) {
+        for (const input of block.inputList) {
+          const connection = input.connection;
+          if (connection?.type === Blockly.ConnectionType.INPUT_VALUE && !connection.targetBlock()) {
+            diagnostics.push({
+              severity: "error",
+              code: "missing-value",
+              blockId: block.id,
+              message: `The “${block.toString(28, "…")}” block has an empty space. Fill it in.`
+            });
+            break;
+          }
+        }
+
+        if ((block.type === "ser_if" || block.type === "ser_repeat") && !block.getInputTargetBlock("DO")) {
+          diagnostics.push({
+            severity: "warning",
+            code: "empty-statement",
+            blockId: block.id,
+            message: block.type === "ser_if"
+              ? "This “if” block has nothing inside it. Drag the action into the gap after “then”."
+              : "This “repeat” block has nothing inside it. Drag the actions to repeat into the gap after “do”."
+          });
+        }
+
+        if (entry.type === "ser_when_event") {
+          const selfTrigger = SELF_TRIGGERING_ACTIONS[entry.getFieldValue("EVENT")];
+          if (selfTrigger?.type === block.type &&
+              SELF_TRIGGER_TARGETS.has(targetFromInput(block, "TARGET"))) {
+            const guarded = isInsideIf(block);
+            diagnostics.push({
+              severity: guarded ? "warning" : "error",
+              code: "self-trigger",
+              blockId: block.id,
+              message: guarded ? selfTrigger.warning : selfTrigger.error
+            });
+          }
+        }
       }
 
       if (block.type === "ser_reply" && entry?.type !== "ser_when_command") {
         diagnostics.push({
           severity: "warning",
           code: "reply-outside-command",
+          blockId: block.id,
           message: "“Reply” is clearest inside a command. Use a hint or broadcast for event scripts."
         });
       }
@@ -31702,6 +32375,7 @@ const SER_TRUTH_TABLE = {
       if (!["ser_target", "ser_single_player"].includes(block.type)) continue;
       const target = block.getFieldValue("TARGET");
       if (!entry) continue;
+      const targetName = `“${capitalise(TARGET_LABELS[target])}”`;
 
       if (entry.type === "ser_when_event") {
         const eventName = entry.getFieldValue("EVENT");
@@ -31709,22 +32383,27 @@ const SER_TRUTH_TABLE = {
           diagnostics.push({
             severity: "error",
             code: "sender-in-event",
-            message: "“The player who used the command” only exists in a command script."
+            blockId: block.id,
+            message: `${targetName} only works in a command script. Choose a player from this event instead.`
           });
         }
-        if (target.startsWith("@ev") && !eventVariables(eventName).has(target)) {
+        const unavailable = target.startsWith("@ev") && !eventVariables(eventName).has(target);
+        if (unavailable) {
           diagnostics.push({
             severity: "error",
             code: "event-player-unavailable",
-            message: `${TARGET_LABELS[target]} is not provided when ${EVENT_LABELS[eventName]}.`
+            blockId: block.id,
+            message: `${targetName} isn't available when ${EVENT_LABELS[eventName]}. ` +
+              "Choose “all players” or a different event."
           });
         }
-        if (target === "@evAttacker" &&
+        if (!unavailable && target === "@evAttacker" &&
             !isInsideExistsCondition(block, target) &&
             !isProtectedByExists(block, target)) {
           diagnostics.push({
             severity: "warning",
             code: "unguarded-attacker",
+            blockId: block.id,
             message: "An attacker is sometimes missing. Put attacker actions inside “if player exists”."
           });
         }
@@ -31732,7 +32411,8 @@ const SER_TRUTH_TABLE = {
         diagnostics.push({
           severity: "error",
           code: "event-player-outside-event",
-          message: `${TARGET_LABELS[target]} only exists in an event script.`
+          blockId: block.id,
+          message: `${targetName} only works in an event script.`
         });
       } else if (target === "@sender" &&
           entry.type === "ser_when_command" &&
@@ -31740,12 +32420,14 @@ const SER_TRUTH_TABLE = {
         diagnostics.push({
           severity: "error",
           code: "sender-in-server-command",
+          blockId: block.id,
           message: "A server-console command has no player sender. Choose a player target instead."
         });
       } else if (target === "@sender" && entry.type === "ser_when_manual") {
         diagnostics.push({
           severity: "warning",
           code: "sender-in-manual-script",
+          blockId: block.id,
           message: "A manually run script has a player sender only when a player or admin starts it."
         });
       }
@@ -31760,6 +32442,14 @@ const SER_TRUTH_TABLE = {
       unique.push(diagnostic);
     }
     return unique;
+  }
+
+  function focusBlock(blockId) {
+    const block = blockId ? workspace.getBlockById(blockId) : null;
+    if (!block) return;
+    workspace.centerOnBlock?.(blockId);
+    block.select?.();
+    showLesson(block);
   }
 
   function renderDiagnostics(diagnostics, hasCode) {
@@ -31777,13 +32467,34 @@ const SER_TRUTH_TABLE = {
     for (const diagnostic of visibleDiagnostics) {
       const item = document.createElement("li");
       item.dataset.severity = diagnostic.severity;
-      item.textContent = `${diagnostic.line ? `Line ${diagnostic.line}: ` : ""}${diagnostic.message}`;
+      const text = `${diagnostic.line ? `Line ${diagnostic.line}: ` : ""}${diagnostic.message}`;
+      if (diagnostic.blockId && workspace.getBlockById(diagnostic.blockId)) {
+        // Clicking a problem shows the block it is about.
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "diagnostic-link";
+        button.textContent = text;
+        button.title = "Show this block";
+        button.addEventListener("click", () => focusBlock(diagnostic.blockId));
+        item.appendChild(button);
+      } else {
+        item.textContent = text;
+      }
       elements.diagnostics.appendChild(item);
     }
 
     const canExport = hasCode && errors.length === 0;
     elements.copy.disabled = !canExport;
     elements.download.disabled = !canExport;
+    const blockedReason = !hasCode
+      ? "Add blocks first."
+      : errors.length > 0
+        ? `Fix ${errors.length === 1 ? "the problem" : `the ${errors.length} problems`} in Script check first.`
+        : "";
+    elements.download.title = blockedReason;
+    // Only problems get a visible hint; an empty workspace already says "Start here".
+    elements.downloadHint.textContent = hasCode ? blockedReason : "";
+    elements.downloadHint.hidden = !hasCode || !blockedReason;
 
     if (errors.length > 0) {
       elements.statusBadge.dataset.state = "error";
@@ -31800,6 +32511,18 @@ const SER_TRUTH_TABLE = {
     }
   }
 
+  function commandUseText(block) {
+    const command = block.getFieldValue("COMMAND").trim() || "heal";
+    switch (block.getFieldValue("AUDIENCE")) {
+      case "remoteAdmin":
+        return `Admins type ${command} in the Remote Admin console.`;
+      case "server":
+        return `Type ${command} in the server console.`;
+      default:
+        return `Players type .${command} in their game console. They open it with the ~ key.`;
+    }
+  }
+
   const LESSONS = {
     ser_when_event: {
       title: block => `When ${EVENT_LABELS[block.getFieldValue("EVENT")]}`,
@@ -31809,7 +32532,8 @@ const SER_TRUTH_TABLE = {
     },
     ser_when_command: {
       title: "Make a player command",
-      text: "The word in this block becomes a real custom SER command. The attached actions run when someone uses it.",
+      text: block => "The word in this block becomes a real SER command, and the attached actions run " +
+        `when someone uses it. ${commandUseText(block)}`,
       tip: "Use “the player who used the command” to affect the person who typed it."
     },
     ser_when_manual: {
@@ -31818,14 +32542,16 @@ const SER_TRUTH_TABLE = {
       tip: "This is useful for announcements and one-off server actions."
     },
     ser_target: {
-      title: block => TARGET_LABELS[block.getFieldValue("TARGET")],
+      title: block => capitalise(TARGET_LABELS[block.getFieldValue("TARGET")]),
       text: "A player target tells an action who should receive it or be changed by it.",
-      tip: "Event players work only with compatible event starts; command users work with command starts."
+      tip: "“The player from this event” works only with events that have a player, such as a player joining. " +
+        "“The player who used the command” works only in commands."
     },
     ser_single_player: {
-      title: block => TARGET_LABELS[block.getFieldValue("TARGET")],
-      text: "Teleporting needs one destination player, so this block offers only event and command players.",
-      tip: "Groups such as “all players” cannot be a teleport destination."
+      title: block => capitalise(TARGET_LABELS[block.getFieldValue("TARGET")]),
+      text: "Some blocks need exactly one player, such as a teleport destination or a check. " +
+        "Groups like “all players” can't go here.",
+      tip: "If the player might be missing, such as an attacker, check “if player exists” first."
     },
     ser_broadcast: {
       title: "Show a large message",
@@ -31865,7 +32591,8 @@ const SER_TRUTH_TABLE = {
     ser_set_role: {
       title: "Change a role",
       text: "This becomes SER’s SetRole method and respawns the selected player as another role.",
-      tip: "Role changes can also reset inventory and move the player."
+      tip: "Role changes can also reset inventory and move the player. " +
+        "Don't use this inside “when a player changes role” without an “if” check."
     },
     ser_teleport: {
       title: "Teleport to another player",
@@ -31874,7 +32601,7 @@ const SER_TRUTH_TABLE = {
     },
     ser_clear_inventory: {
       title: "Remove inventory items",
-      text: "This becomes SER’s ClearInventory method and destroys the selected players’ held items.",
+      text: "This becomes SER’s ClearInventory method and removes every item and all ammo from the selected players.",
       tip: "This cannot be undone by the script."
     },
     ser_if: {
@@ -31908,14 +32635,14 @@ const SER_TRUTH_TABLE = {
       tip: "Waits are useful between messages or repeated actions."
     },
     ser_stop: {
-      title: "Stop this run",
-      text: "SER stops this script section immediately and ignores blocks after this one.",
+      title: "Stop the script",
+      text: "Stops the script here. Blocks below it don't run.",
       tip: "Use it after a condition when the rest of the script should not run."
     },
     ser_text: {
       title: "The words players see",
-      text: "Write the message exactly as you want it to appear.",
-      tip: "SER’s generated quote and escape syntax is handled for you."
+      text: "Type the message exactly as players should see it. Quotes and braces are fine.",
+      tip: "Write <br> to start a new line."
     },
     ser_duration: {
       title: "How long it lasts",
@@ -31967,6 +32694,68 @@ const SER_TRUTH_TABLE = {
       : lesson.tip;
   }
 
+  // Writes one "Try it" step. Strings are plain text and [text] arrays are
+  // shown as code.
+  function tryItStep(...parts) {
+    const item = document.createElement("li");
+    for (const part of parts) {
+      if (Array.isArray(part)) {
+        const code = document.createElement("code");
+        code.textContent = part[0];
+        item.appendChild(code);
+      } else {
+        item.appendChild(document.createTextNode(part));
+      }
+    }
+    return item;
+  }
+
+  function renderTryItSteps() {
+    const filename = safeFilename(elements.scriptName.value, "ser");
+    const scriptName = filename.replace(/\.ser$/, "");
+    const entries = workspace.getTopBlocks(true).filter(block => ENTRY_TYPES.has(block.type));
+    const steps = [
+      tryItStep("Put ", [filename], " in the SER script folder. Run ", ["serhelp start"],
+        " on the server to see where that is."),
+      tryItStep("If your host doesn't accept ", [".ser"], " files, rename it to ", [`${scriptName}.txt`], ".")
+    ];
+
+    const seen = new Set();
+    for (const entry of entries) {
+      let step = null;
+      if (entry.type === "ser_when_event") {
+        const label = EVENT_LABELS[entry.getFieldValue("EVENT")];
+        if (seen.has(`event:${label}`)) continue;
+        seen.add(`event:${label}`);
+        step = tryItStep("Run ", ["serreload"], `. Then wait until ${label}.`);
+      } else if (entry.type === "ser_when_command") {
+        const command = entry.getFieldValue("COMMAND").trim() || "heal";
+        const audience = entry.getFieldValue("AUDIENCE");
+        if (seen.has(`command:${command}:${audience}`)) continue;
+        seen.add(`command:${command}:${audience}`);
+        step = audience === "remoteAdmin"
+          ? tryItStep("Run ", ["serreload"], ". Then type ", [command], " in the Remote Admin console.")
+          : audience === "server"
+            ? tryItStep("Run ", ["serreload"], ". Then type ", [command], " in the server console.")
+            : tryItStep("Run ", ["serreload"], ". Then type ", [`.${command}`],
+              " in your game console. Open it with the ~ key.");
+      } else if (!seen.has("manual")) {
+        seen.add("manual");
+        step = tryItStep("Run ", [`serrun ${scriptName}`], " to start it.");
+      }
+      if (step) steps.push(step);
+    }
+    if (entries.length === 0) {
+      steps.push(tryItStep("Add a purple “When” block first. The next step depends on how the script starts."));
+    }
+
+    steps.push(
+      tryItStep("After changing the file, run ", ["serreload"], " again."),
+      tryItStep("If nothing happens, run ", ["serstatus"], " to see what went wrong.")
+    );
+    elements.tryItSteps.replaceChildren(...steps);
+  }
+
   function updateEditor() {
     let generatedCode = "";
     try {
@@ -31985,6 +32774,7 @@ const SER_TRUTH_TABLE = {
       "# Choose an idea or drag in a purple “When” block to begin.";
     const diagnostics = workspaceDiagnostics(generatedCode);
     renderDiagnostics(diagnostics, Boolean(generatedCode.trim()));
+    renderTryItSteps();
     elements.emptyButton.hidden = workspace.getAllBlocks(false).length > 0;
   }
 
@@ -32050,17 +32840,29 @@ const SER_TRUTH_TABLE = {
     return block;
   }
 
-  function loadRecipe(recipe) {
+
+  async function loadRecipe(recipe) {
+    const replace = await confirmReplace(
+      `Replace your current blocks with “${recipe.title}”? You can bring them back afterwards with Undo.`
+    );
+    if (!replace) return;
+    const backedUp = backUpCurrentBlocks();
     workspace.clear();
     recipe.build();
     elements.scriptName.value = recipe.filename;
+    // New blocks finish drawing on the next frame. Draw them now so the
+    // layout and zoom below measure the real size of the recipe.
+    Blockly.renderManagement?.triggerQueuedRenders?.(workspace);
     workspace.cleanUp();
     workspace.zoomToFit();
     elements.recipeDialog.close();
     saveAutosave();
     updateEditor();
     showLesson(null);
-    showToast(`Loaded “${recipe.title}”. Change any block to make it yours.`);
+    showToast(
+      `Loaded “${recipe.title}”. Change any block to make it yours.`,
+      backedUp ? { action: undoReplace } : {}
+    );
   }
 
   const RECIPES = [
@@ -32111,9 +32913,9 @@ const SER_TRUTH_TABLE = {
         const heal = newBlock("ser_heal");
         plug(heal, "TARGET", targetValue("@sender"));
         plug(heal, "AMOUNT", numberValue(35));
-        const feedback = hint("@sender", 4, "You recovered 35 health.");
+        const feedback = hint("@sender", 4, "You were healed.");
         const reply = newBlock("ser_reply");
-        plug(reply, "MESSAGE", textValue("You were healed."));
+        plug(reply, "MESSAGE", textValue("Done."));
         attach(root, "DO", heal);
         connectNext(heal, feedback);
         connectNext(feedback, reply);
@@ -32163,23 +32965,24 @@ const SER_TRUTH_TABLE = {
   }
 
   function openRecipes() {
+    updateRecoveryButtons();
     if (typeof elements.recipeDialog.showModal === "function") {
-      elements.recipeDialog.showModal();
+      if (!elements.recipeDialog.open) elements.recipeDialog.showModal();
     } else {
       elements.recipeDialog.setAttribute("open", "");
     }
   }
 
-  function clearWorkspace(askFirst = true) {
-    if (askFirst && workspace.getAllBlocks(false).length > 0 &&
-        !window.confirm("Clear these blocks and start a new script?")) {
-      return;
-    }
+  async function clearWorkspace(message) {
+    if (!(await confirmReplace(message, "Clear"))) return false;
+    const backedUp = backUpCurrentBlocks();
     workspace.clear();
     elements.scriptName.value = "my-first-script";
     saveAutosave();
     updateEditor();
     showLesson(null);
+    if (backedUp) showToast("Started a new script.", { action: undoReplace });
+    return true;
   }
 
   document.getElementById("recipesBtn").addEventListener("click", openRecipes);
@@ -32187,23 +32990,46 @@ const SER_TRUTH_TABLE = {
   document.getElementById("closeRecipesBtn").addEventListener("click", () => {
     elements.recipeDialog.close();
   });
-  document.getElementById("blankRecipeBtn").addEventListener("click", () => {
-    clearWorkspace(false);
-    elements.recipeDialog.close();
+  document.getElementById("blankRecipeBtn").addEventListener("click", async () => {
+    const cleared = await clearWorkspace(
+      "Clear your current blocks and start with an empty workspace? You can bring them back afterwards with Undo."
+    );
+    if (cleared) elements.recipeDialog.close();
   });
+  elements.restorePrevious.addEventListener("click", restorePreviousBlocks);
+  elements.downloadBroken.addEventListener("click", async () => {
+    const saved = readStored("broken");
+    if (!saved) return;
+    const downloaded = await downloadText("blocks-that-did-not-open.ser.blocks.json", saved, "application/json");
+    if (downloaded) {
+      writeStored("broken", null);
+      updateRecoveryButtons();
+    }
+  });
+  // Clicks on the dialog's own padding also report the dialog as the target,
+  // so close only when the click is outside its box.
   elements.recipeDialog.addEventListener("click", event => {
-    if (event.target === elements.recipeDialog) elements.recipeDialog.close();
+    if (event.target !== elements.recipeDialog) return;
+    const box = elements.recipeDialog.getBoundingClientRect();
+    const inside = event.clientX >= box.left && event.clientX <= box.right &&
+      event.clientY >= box.top && event.clientY <= box.bottom;
+    if (!inside) elements.recipeDialog.close();
   });
 
-  document.getElementById("newBtn").addEventListener("click", () => clearWorkspace(true));
+  document.getElementById("newBtn").addEventListener("click", () => clearWorkspace(
+    "Clear these blocks and start a new script? You can bring them back afterwards with Undo."
+  ));
 
-  document.getElementById("saveProjectBtn").addEventListener("click", () => {
-    downloadText(
-      safeFilename(elements.scriptName.value, "ser.blocks.json"),
+  document.getElementById("saveProjectBtn").addEventListener("click", async () => {
+    const filename = safeFilename(elements.scriptName.value, "ser.blocks.json");
+    const saved = await downloadText(
+      filename,
       JSON.stringify(getWorkspaceState(), null, 2),
       "application/json"
     );
-    showToast("Saved an editable blocks project.");
+    if (saved) {
+      showToast(`Saved ${filename}. Use “Open blocks” to keep working on it later.`, { duration: 6000 });
+    }
   });
 
   document.getElementById("loadProjectBtn").addEventListener("click", () => {
@@ -32214,10 +33040,27 @@ const SER_TRUTH_TABLE = {
     const file = elements.projectFile.files?.[0];
     if (!file) return;
     try {
-      loadWorkspaceState(JSON.parse(await file.text()));
-      showToast("Opened your blocks project.");
+      if (/\.(?:ser|txt)$/i.test(file.name)) {
+        throw new Error(
+          "SER Blocks can open only projects saved with “Save blocks” (.ser.blocks.json). " +
+          "To change a .ser script, open it in a text editor such as VS Code."
+        );
+      }
+      let project;
+      try {
+        project = JSON.parse(await file.text());
+      } catch {
+        throw new Error("This file isn't a SER Blocks project. Open a file saved with “Save blocks”.");
+      }
+      const problem = projectProblem(project);
+      if (problem) throw new Error(problem);
+      const backedUp = backUpCurrentBlocks();
+      loadWorkspaceState(project);
+      saveAutosave();
+      showLesson(null);
+      showToast(`Opened ${file.name}.`, backedUp ? { action: undoReplace } : {});
     } catch (error) {
-      window.alert(error.message || "Could not open this blocks project.");
+      await hostDialog("alert", error.message || "Could not open this blocks project.");
     } finally {
       elements.projectFile.value = "";
     }
@@ -32235,20 +33078,36 @@ const SER_TRUTH_TABLE = {
     showToast("Copied the SER code.");
   });
 
-  elements.download.addEventListener("click", () => {
+  elements.download.addEventListener("click", async () => {
     if (elements.download.disabled) return;
     const filename = safeFilename(elements.scriptName.value, "ser");
-    downloadText(filename, elements.codeOutput.value, "text/plain;charset=utf-8");
-    // Event and command scripts only start working after serreload picks them up.
-    const isManualScript = workspace.getAllBlocks(false)
-      .every(block => !ENTRY_TYPES.has(block.type) || block.type === "ser_when_manual");
-    showToast(isManualScript
-      ? `Downloaded. Put it in the SER script directory, then run serrun ${filename.replace(/\.ser$/, "")}.`
-      : "Downloaded. Put it in the SER script directory, then run serreload.");
+    const saved = await downloadText(filename, elements.codeOutput.value, "text/plain;charset=utf-8");
+    if (!saved) return;
+    elements.tryItPanel.open = true;
+    showToast(
+      `${editorHost ? "Saved" : "Downloaded"} ${filename}. Follow “Try it on your server” to run it.`,
+      { duration: 7000 }
+    );
   });
 
-  elements.scriptName.addEventListener("input", scheduleAutosave);
+  if (editorHost) elements.download.textContent = "Save .ser";
+
+  elements.scriptName.addEventListener("input", event => {
+    scheduleAutosave(event);
+    renderTryItSteps();
+  });
   window.addEventListener("resize", () => Blockly.svgResize(workspace));
+
+  // Two browser tabs share one saved copy, and the tab changed last wins.
+  let warnedAboutOtherTab = false;
+  window.addEventListener("storage", event => {
+    if (editorHost || event.key !== AUTOSAVE_KEY || warnedAboutOtherTab) return;
+    warnedAboutOtherTab = true;
+    showToast(
+      "SER Blocks is also open in another tab. When you reload, only the blocks changed last are kept.",
+      { duration: 9000 }
+    );
+  });
 
   workspace.addChangeListener(event => {
     updateEditor();
@@ -32262,18 +33121,25 @@ const SER_TRUTH_TABLE = {
   });
 
   let restored = false;
-  try {
-    const saved = JSON.parse(localStorage.getItem(AUTOSAVE_KEY));
-    if (saved?.workspace) {
-      loadWorkspaceState(saved);
+  const savedBlocks = readStored("autosave");
+  if (savedBlocks) {
+    try {
+      loadWorkspaceState(JSON.parse(savedBlocks));
       restored = true;
+    } catch (error) {
+      // Keep the saved copy instead of letting the next change overwrite it.
+      writeStored("broken", savedBlocks);
+      setTimeout(() => showToast(
+        "SER Blocks couldn't open your last blocks, so it kept a copy. " +
+        "To save that copy, choose “Choose an idea”, then “Download the blocks that didn't open”.",
+        { duration: 12000 }
+      ), 0);
     }
-  } catch {
-    // Ignore corrupt or blocked browser storage and begin with the recipe chooser.
   }
 
   updateEditor();
   showLesson(null);
+  updateRecoveryButtons();
   if (!restored || workspace.getAllBlocks(false).length === 0) {
     setTimeout(openRecipes, 0);
   }

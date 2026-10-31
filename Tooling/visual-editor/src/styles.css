@@ -92,6 +92,7 @@ button:disabled {
 .toolbar {
   min-height: var(--toolbar-height);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 9px;
   padding: 10px 14px;
@@ -154,6 +155,19 @@ button:disabled {
   border-color: #7567ea;
   background: #6657dc;
   box-shadow: 0 7px 18px rgb(78 64 202 / 22%);
+}
+
+.download-hint {
+  max-width: 190px;
+  color: var(--warning);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: right;
+}
+
+.download-hint[hidden] {
+  display: none;
 }
 
 .primary-button:hover:not(:disabled) {
@@ -241,12 +255,15 @@ button:disabled {
   display: none;
 }
 
+/* On short screens the sidebar scrolls instead of squeezing Script check
+   out of view. Script check always keeps room for at least two problems. */
 #sidebar {
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(170px, 1fr) auto auto;
-  overflow: hidden;
+  grid-template-rows: auto minmax(140px, 1fr) minmax(96px, auto) auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: var(--panel);
 }
 
@@ -345,9 +362,28 @@ button:disabled {
   background: var(--panel-soft);
 }
 
-.deployment-panel h2 {
-  margin: 0;
+.deployment-panel summary {
+  display: grid;
+  cursor: pointer;
+  list-style: none;
+}
+
+.deployment-panel summary::-webkit-details-marker {
+  display: none;
+}
+
+.deployment-panel .summary-title {
   font-size: 16px;
+  font-weight: 700;
+}
+
+.deployment-panel .summary-title::after {
+  content: " ▸";
+  color: var(--muted);
+}
+
+.deployment-panel[open] .summary-title::after {
+  content: " ▾";
 }
 
 .deployment-panel ol {
@@ -430,6 +466,28 @@ button:disabled {
 #diagnostics li[data-severity="success"]::before {
   content: "✓";
   color: var(--success);
+}
+
+.diagnostic-link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: left;
+  text-decoration: underline dotted rgb(210 214 223 / 45%);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.diagnostic-link:hover:not(:disabled) {
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-decoration-color: currentColor;
 }
 
 dialog {
@@ -525,6 +583,16 @@ dialog::backdrop {
   color: var(--muted);
 }
 
+.restore-button {
+  margin-bottom: 8px;
+  border-color: #695be0;
+  color: #ddd9ff;
+}
+
+.restore-button[hidden] {
+  display: none;
+}
+
 .toast {
   position: fixed;
   right: 18px;
@@ -547,6 +615,23 @@ dialog::backdrop {
 .toast.visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+.toast.visible.has-action {
+  pointer-events: auto;
+}
+
+.toast-action {
+  min-height: 28px;
+  margin-left: 10px;
+  padding: 0 10px;
+  border-color: #7567ea;
+  background: #3a3470;
+  font-size: 12px;
+}
+
+.toast-action[hidden] {
+  display: none;
 }
 
 /* Blockly is intentionally quieter than the default UI. */
@@ -578,11 +663,20 @@ dialog::backdrop {
   opacity: 0.55;
 }
 
-@media (max-width: 900px) {
-  .toolbar {
-    flex-wrap: wrap;
+@media (max-height: 720px) {
+  .lesson-panel,
+  .output-panel,
+  .diagnostics-panel,
+  .deployment-panel {
+    padding: 12px 16px;
   }
 
+  .diagnostics-panel {
+    max-height: none;
+  }
+}
+
+@media (max-width: 900px) {
   .brand {
     margin-right: auto;
   }

@@ -1,24 +1,29 @@
 {
   "name": "ser",
   "displayName": "Scripted Events Reloaded",
-  "description": "Language support, hover documentation and contextual completions for SER scripts",
-  "version": "1.6.0",
+  "description": "Write SCP: Secret Laboratory server scripts for Scripted Events Reloaded (SER): colours, help on hover, suggestions, problem checks and the SER Blocks beginner editor.",
+  "version": "1.7.0",
   "publisher": "ElektrykAndrzej",
   "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "https://github.com/ScriptedEvents/ScriptedEventsReloaded.git"
   },
-  "homepage": "https://github.com/ScriptedEvents/ScriptedEventsReloaded/tree/main/docs",
+  "homepage": "https://scriptedevents.github.io/ScriptedEventsReloaded/",
   "bugs": {
     "url": "https://github.com/ScriptedEvents/ScriptedEventsReloaded/issues"
   },
   "keywords": [
     "scp-sl",
+    "scp",
+    "secret laboratory",
     "ser",
-    "scripted-events"
+    "scripted-events",
+    "labapi",
+    "exiled"
   ],
   "files": [
+    "CHANGELOG.md",
     "LICENSE",
     "THIRD_PARTY_LICENSES.txt",
     "README.md",
@@ -40,12 +45,18 @@
     "@vscode/vsce": "3.9.3-11",
     "typescript": "5.9.3"
   },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "11.0.1"
+    }
+  },
   "engines": {
     "vscode": "^1.105.0"
   },
   "activationEvents": [
     "onLanguage:ser",
-    "onCommand:ser.openVisualEditor"
+    "onCommand:ser.openVisualEditor",
+    "onWebviewPanel:serVisualEditor"
   ],
   "categories": [
     "Programming Languages"
@@ -72,15 +83,16 @@
     "grammars": [
       {
         "language": "ser",
-        "scopeName": "source.txt",
+        "scopeName": "source.ser",
         "path": "./syntaxes/ser.tmLanguage.json"
       }
     ],
     "commands": [
       {
         "command": "ser.openVisualEditor",
-        "title": "SER: Open Blocks Editor",
-        "category": "SER"
+        "title": "Open Blocks Editor",
+        "category": "SER",
+        "icon": "$(extensions)"
       }
     ],
     "menus": {
@@ -88,7 +100,7 @@
         {
           "command": "ser.openVisualEditor",
           "when": "editorLangId == ser",
-          "group": "navigation"
+          "group": "navigation@9"
         }
       ]
     }

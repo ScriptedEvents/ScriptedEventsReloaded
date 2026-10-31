@@ -81,8 +81,102 @@ test("reads enum arguments and event variables from the shared manifest", () => 
   assert.equal(core.eventSupportsVariable(manifest, "RoundStarted", "@evPlayer"), false);
 });
 
-test("escapes SER text using the SER escape marker", () => {
-  assert.equal(core.escapeSerText('say "hello" ~ now'), 'say ~"hello~" ~~ now');
+// A small model of how SER reads quoted text: its tokenizer drops a backtick
+// and keeps the next character (CollectionSlice), then the text formatter runs
+// each balanced {...} group unless it starts with "~" (TextValue), and turns
+// <br> into a line break.
+function serShows(quotedLine) {
+  assert.equal(quotedLine[0], '"');
+  const contexts = ['"'];
+  let value = "";
+  let index = 1;
+  for (; index < quotedLine.length && contexts.length > 0; index++) {
+    const character = quotedLine[index];
+    if (character === "`") {
+      value += quotedLine[++index];
+      continue;
+    }
+    const top = contexts[contexts.length - 1];
+    if ((top === '"' && character === '"') || (top === "{" && character === "}")) {
+      contexts.pop();
+      if (contexts.length === 0) break;
+    } else if (character === "{" || (top === "{" && character === '"')) {
+      contexts.push(character);
+    }
+    value += character;
+  }
+  assert.equal(contexts.length, 0, `${quotedLine} is not closed`);
+  assert.equal(index, quotedLine.length - 1, `${quotedLine} has text after its closing quote`);
+
+  let shown = "";
+  for (let position = 0; position < value.length; position++) {
+    const start = value[position] === "~" && value[position + 1] === "{" ? position + 1 : position;
+    if (value[start] === "{") {
+      let depth = 0;
+      let end = -1;
+      for (let scan = start; scan < value.length; scan++) {
+        if (value[scan] === "{") depth++;
+        else if (value[scan] === "}" && --depth === 0) { end = scan; break; }
+      }
+      if (end > 0) {
+        assert.ok(start > position, `SER would run {...} as an expression in ${quotedLine}`);
+        shown += value.slice(start, end + 1);
+        position = end;
+        continue;
+      }
+    }
+    shown += value[position];
+  }
+  return shown.replaceAll("<br>", "\n");
+}
+
+test("players see text exactly as typed after SER escaping", () => {
+  for (const typed of [
+    'say "hi"',
+    "a { b",
+    "Type {heal} now",
+    "a } b",
+    "a ` b",
+    "ends with `",
+    "50% ~ off",
+    "~{x}",
+    "{a{b}c}",
+    "}{",
+    "{{x}",
+    "line1\nline2",
+    "<color=red>Red</color>",
+    "Zażółć ✓",
+    "{@evPlayer -> name}",
+    '"',
+    "",
+    "~",
+    "``\"{`}"
+  ]) {
+    assert.equal(serShows(`"${core.escapeSerText(typed)}"`), typed, JSON.stringify(typed));
+  }
+});
+
+test("escapes text the way SER's own tokenizer and formatter accept", () => {
+  // Checked against the SER plugin's tokenizer and text formatter.
+  assert.equal(core.escapeSerText('say "hi"'), 'say `"hi`"');
+  assert.equal(core.escapeSerText("Type {heal} now"), "Type ~`{heal`} now");
+  assert.equal(core.escapeSerText("a { b"), "a `{ b");
+  assert.equal(core.escapeSerText("ends with `"), "ends with ``");
+  assert.equal(core.escapeSerText("50% ~ off"), "50% ~ off");
+  assert.equal(core.escapeSerText("line1\r\nline2"), "line1<br>line2");
+});
+
+test("does not treat escaped quotes or ellipses in text as code", () => {
+  assert.equal(core.withoutQuotedText('Print "a `" b" c').replace(/\s+/g, " "), "Print c");
+  assert.deepEqual(
+    core.validateGeneratedCode('Broadcast @all 5s "say `"hi`" ... ok"').map(item => item.code),
+    []
+  );
+  // Only a backtick escapes: "5~" is complete text, so the ... after it is code.
+  assert.deepEqual(
+    core.validateGeneratedCode('Broadcast @all 5s "5~" ...').map(item => item.code),
+    ["missing-value"]
+  );
 });
 
 test("blocks export when required values remain empty", () => {
@@ -122,4 +216,35 @@ test("does not treat ellipses in comments as missing inputs", () => {
       .filter(item => item.code === "missing-value").map(item => item.line).join(),
     "2"
   );
+});
+
+test("talks about the script, not blocks, in the text editor", () => {
+  const text = source => core.validateGeneratedCode(source, { host: "text", manifest });
+  assert.deepEqual(text(""), [], "a new empty file has nothing to report");
+  assert.match(text("if true\nPrint 1").find(item => item.code === "unclosed-statement").message, /end line/);
+  assert.match(text("Broadcast @all 5s ...")[0].message, /Replace \.\.\./);
+  assert.doesNotMatch(JSON.stringify(text("if true\nBroadcast @all ...")), /block/i);
+});
+
+test("reports a missing event name, unknown names and a missing space after !--", () => {
+  const codes = source => core.validateGeneratedCode(source, { host: "text", manifest }).map(item => item.code);
+  assert.deepEqual(codes("!-- OnEvent\nPrint 1"), ["missing-flag-argument"]);
+  assert.deepEqual(codes("!-- OnEvent # todo"), ["missing-flag-argument"]);
+  assert.deepEqual(codes("!-- OnEvent RoundStart"), ["unknown-event"]);
+  assert.deepEqual(codes("!-- OnEvent RoundStarted"), []);
+  assert.deepEqual(codes("!-- OnEvnt RoundStarted"), ["unknown-flag"]);
+  assert.deepEqual(codes("!--OnEvent RoundStarted"), ["flag-needs-space"]);
+  assert.deepEqual(codes("!-- OnEvent Joined\n--require @evPlayer"), ["flag-needs-space"]);
+  assert.deepEqual(codes('Print "!--x"'), []);
+  // Without the SER data, OnEvent still needs its event name.
+  assert.deepEqual(
+    core.validateGeneratedCode("!-- OnEvent\n").map(item => item.code),
+    ["missing-flag-argument"]
+  );
+});
+
+test("finds where a comment starts, ignoring # inside text", () => {
+  assert.equal(core.commentStart('Print "a # b" # c'), 14);
+  assert.equal(core.commentStart("# note"), 0);
+  assert.equal(core.commentStart("Kill @all"), -1);
 });

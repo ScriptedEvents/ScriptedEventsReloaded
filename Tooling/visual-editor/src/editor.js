@@ -86,6 +86,22 @@
 
   const TARGET_LABELS = Object.fromEntries(TARGET_OPTIONS.map(([label, value]) => [value, label]));
 
+  const AUDIENCE_OPTIONS = [
+    ["player console", "player"],
+    ["Remote Admin", "remoteAdmin"],
+    ["server console", "server"]
+  ];
+
+  const DURATION_UNIT_OPTIONS = [
+    ["seconds", "s"],
+    ["minutes", "m"]
+  ];
+
+  function capitalise(text) {
+    const value = String(text || "");
+    return value.charAt(0).toUpperCase() + value.slice(1);
+  }
+
   function methodEnumValues(methodName, argumentIndex) {
     return SERLanguageCore.enumArgumentValues(SER_TRUTH_TABLE, methodName, argumentIndex);
   }
@@ -216,11 +232,7 @@
         .appendField("when a player uses")
         .appendField(new Blockly.FieldTextInput("heal"), "COMMAND")
         .appendField("from")
-        .appendField(new Blockly.FieldDropdown([
-          ["player console", "player"],
-          ["Remote Admin", "remoteAdmin"],
-          ["server console", "server"]
-        ]), "AUDIENCE");
+        .appendField(new Blockly.FieldDropdown(AUDIENCE_OPTIONS), "AUDIENCE");
       this.appendStatementInput("DO")
         .setCheck("SER_ACTION")
         .appendField("do");
@@ -273,7 +285,7 @@
         this,
         "SER_SINGLE_PLAYER",
         COLOURS.players,
-        "Chooses one event or command player as a teleport destination."
+        "Chooses one event or command player, such as a teleport destination."
       );
     }
   };
@@ -287,7 +299,7 @@
       this.appendDummyInput()
         .appendField("text")
         .appendField(new Blockly.FieldTextInput("Hello!"), "TEXT");
-      valueBlock(this, "String", COLOURS.values, "Text shown to a player.");
+      valueBlock(this, "String", COLOURS.values, "Text shown to a player, exactly as you type it.");
     }
   };
 
@@ -299,10 +311,7 @@
     init() {
       this.appendDummyInput()
         .appendField(new Blockly.FieldNumber(5, 0.1, 3600, 0.1), "AMOUNT")
-        .appendField(new Blockly.FieldDropdown([
-          ["seconds", "s"],
-          ["minutes", "m"]
-        ]), "UNIT");
+        .appendField(new Blockly.FieldDropdown(DURATION_UNIT_OPTIONS), "UNIT");
       valueBlock(this, "SER_DURATION", COLOURS.values, "How long something lasts.");
     }
   };
@@ -505,7 +514,7 @@
       this.appendValueInput("TARGET")
         .setCheck("SER_PLAYER")
         .appendField("clear the inventory of");
-      statementBlock(this, COLOURS.actions, "Destroys every item in the chosen players' inventories.");
+      statementBlock(this, COLOURS.actions, "Removes every item and all ammo from the chosen players.");
     }
   };
 
@@ -615,7 +624,7 @@
   Blockly.Blocks.ser_stop = {
     init() {
       this.appendDummyInput().appendField("stop this script");
-      statementBlock(this, COLOURS.timing, "Stops this section immediately.");
+      statementBlock(this, COLOURS.timing, "Stops the script here. Blocks below it don't run.");
     }
   };
 
@@ -788,10 +797,62 @@
     startHats: true
   });
 
+  // The standalone build embeds Blockly's icons and cursors here, so the single
+  // HTML file works without a media folder next to it. The VS Code build leaves
+  // this empty and serves the media folder instead.
+  const INLINE_MEDIA = "__SER_BLOCKLY_INLINE_MEDIA__";
+  const inlineMedia = INLINE_MEDIA && typeof INLINE_MEDIA === "object" ? INLINE_MEDIA : null;
+  const MEDIA_PATH = inlineMedia ? "ser-inline-media/" : "__SER_BLOCKLY_MEDIA__";
+
+  function useInlineMedia(value) {
+    if (!inlineMedia || typeof value !== "string" || !value.startsWith(MEDIA_PATH)) return null;
+    return inlineMedia[value.slice(MEDIA_PATH.length)] || null;
+  }
+
+  function inlineMediaIn(root) {
+    if (!inlineMedia || !root?.querySelectorAll) return;
+    const images = root.matches?.("image") ? [root] : [];
+    for (const image of [...images, ...root.querySelectorAll("image")]) {
+      for (const attribute of ["href", "xlink:href"]) {
+        const replacement = useInlineMedia(image.getAttribute(attribute));
+        if (!replacement) continue;
+        if (attribute === "href") image.setAttribute("href", replacement);
+        else image.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", replacement);
+      }
+    }
+  }
+
+  function inlineMediaInStyles() {
+    if (!inlineMedia) return;
+    for (const style of document.querySelectorAll("style")) {
+      if (!style.textContent.includes(MEDIA_PATH)) continue;
+      style.textContent = style.textContent.replace(
+        /ser-inline-media\/([A-Za-z0-9._-]+)/g,
+        (match, name) => inlineMedia[name] || match
+      );
+    }
+  }
+
+  if (inlineMedia && typeof MutationObserver === "function") {
+    new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === "attributes") inlineMediaIn(record.target);
+        for (const node of record.addedNodes || []) {
+          if (node.nodeType === 1) inlineMediaIn(node);
+        }
+      }
+    }).observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["href", "xlink:href"]
+    });
+  }
+
   const workspace = Blockly.inject("blocklyDiv", {
     toolbox,
     theme: SERLearningTheme,
-    media: "__SER_BLOCKLY_MEDIA__",
+    media: MEDIA_PATH,
     renderer: "zelos",
     sounds: false,
     trashcan: true,
@@ -815,6 +876,8 @@
       scaleSpeed: 1.1
     }
   });
+  inlineMediaInStyles();
+  inlineMediaIn(document.body);
 
   const elements = {
     codeOutput: document.getElementById("codeOutput"),
@@ -822,39 +885,159 @@
     statusBadge: document.getElementById("statusBadge"),
     copy: document.getElementById("copyBtn"),
     download: document.getElementById("downloadBtn"),
+    downloadHint: document.getElementById("downloadHint"),
     scriptName: document.getElementById("scriptName"),
     projectFile: document.getElementById("projectFileInput"),
     recipeDialog: document.getElementById("recipeDialog"),
     recipeGrid: document.getElementById("recipeGrid"),
+    restorePrevious: document.getElementById("restorePreviousBtn"),
+    downloadBroken: document.getElementById("downloadBrokenBtn"),
     lessonTitle: document.getElementById("lessonTitle"),
     lessonText: document.getElementById("lessonText"),
     lessonTip: document.getElementById("lessonTip"),
     emptyButton: document.getElementById("emptyWorkspaceButton"),
-    toast: document.getElementById("toast")
+    tryItPanel: document.getElementById("tryItPanel"),
+    tryItSteps: document.getElementById("tryItSteps"),
+    toast: document.getElementById("toast"),
+    toastText: document.getElementById("toastText"),
+    toastAction: document.getElementById("toastAction")
   };
 
   let autosaveTimer = null;
   let toastTimer = null;
+  let toastActionHandler = null;
 
-  function showToast(message) {
+  // A toast can carry one action, such as "Undo". Toasts with next steps stay
+  // up longer so there is time to read them.
+  function showToast(message, options = {}) {
     clearTimeout(toastTimer);
-    elements.toast.textContent = message;
+    elements.toastText.textContent = message;
+    toastActionHandler = options.action?.run || null;
+    elements.toastAction.hidden = !toastActionHandler;
+    elements.toastAction.textContent = options.action?.label || "";
+    elements.toast.classList.toggle("has-action", Boolean(toastActionHandler));
     elements.toast.classList.add("visible");
-    toastTimer = setTimeout(() => elements.toast.classList.remove("visible"), 1800);
+    const duration = options.duration || (toastActionHandler ? 9000 : 2500);
+    toastTimer = setTimeout(hideToast, duration);
+  }
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    elements.toast.classList.remove("visible", "has-action");
+    toastActionHandler = null;
+  }
+
+  elements.toastAction.addEventListener("click", () => {
+    const run = toastActionHandler;
+    hideToast();
+    run?.();
+  });
+
+  // In VS Code, alert, confirm and prompt are blocked inside the Blocks panel,
+  // so the extension shows them instead. In a browser, the normal dialogs work.
+  const pendingHostReplies = new Map();
+  let nextHostRequest = 0;
+
+  function askHost(message) {
+    const id = ++nextHostRequest;
+    editorHost.postMessage({ ...message, id });
+    return new Promise(resolve => pendingHostReplies.set(id, resolve));
+  }
+
+  function hostDialog(kind, message, options = {}) {
+    const text = String(message ?? "");
+    if (!editorHost) {
+      if (kind === "confirm") return Promise.resolve(window.confirm(text));
+      if (kind === "prompt") return Promise.resolve(window.prompt(text, options.defaultValue ?? ""));
+      window.alert(text);
+      return Promise.resolve();
+    }
+    return askHost({
+      type: "dialog",
+      kind,
+      message: text,
+      defaultValue: options.defaultValue ?? "",
+      confirmLabel: options.confirmLabel || "OK"
+    });
+  }
+
+  window.addEventListener("message", event => {
+    const message = event.data;
+    if (!editorHost || !message || typeof message !== "object") return;
+    if (message.type === "hostReply" && pendingHostReplies.has(message.id)) {
+      const resolve = pendingHostReplies.get(message.id);
+      pendingHostReplies.delete(message.id);
+      resolve(message.value);
+    }
+  });
+
+  if (Blockly.dialog?.setConfirm) {
+    Blockly.dialog.setConfirm((message, callback) => {
+      hostDialog("confirm", message).then(result => callback(Boolean(result)));
+    });
+    Blockly.dialog.setAlert((message, callback) => {
+      hostDialog("alert", message).then(() => callback?.());
+    });
+    Blockly.dialog.setPrompt((message, defaultValue, callback) => {
+      hostDialog("prompt", message, { defaultValue }).then(result => callback(result ?? null));
+    });
+  }
+
+  // Saved work lives in the browser's storage. In VS Code it lives in the
+  // panel's state and is also kept by the extension, so it survives closing
+  // the panel. "previous" holds the blocks replaced most recently, and
+  // "broken" holds saved blocks that this version could not open.
+  const STORAGE_KEYS = Object.freeze({
+    autosave: AUTOSAVE_KEY,
+    previous: `${AUTOSAVE_KEY}.previous`,
+    broken: `${AUTOSAVE_KEY}.broken`
+  });
+  const hostStorage = editorHost
+    ? { ...(typeof SER_HOST_STORAGE === "object" && SER_HOST_STORAGE ? SER_HOST_STORAGE : {}) }
+    : null;
+
+  function readStored(slot) {
+    try {
+      if (editorHost) {
+        const state = editorHost.getState() || {};
+        return Object.prototype.hasOwnProperty.call(state, slot) ? state[slot] : hostStorage[slot] ?? null;
+      }
+      return localStorage.getItem(STORAGE_KEYS[slot]);
+    } catch {
+      return null;
+    }
+  }
+
+  function writeStored(slot, value) {
+    try {
+      if (editorHost) {
+        editorHost.setState({ ...(editorHost.getState() || {}), [slot]: value ?? null });
+        hostStorage[slot] = value ?? null;
+        editorHost.postMessage({ type: "storage", slot, value: value ?? null });
+        return;
+      }
+      if (value == null) localStorage.removeItem(STORAGE_KEYS[slot]);
+      else localStorage.setItem(STORAGE_KEYS[slot], value);
+    } catch {
+      // Browser storage may be unavailable inside a hardened editor host.
+    }
   }
 
   function safeFilename(value, extension) {
-    const base = String(value || "my-first-script")
-      .replace(/\.[^.]+$/, "")
-      .replace(/[^a-zA-Z0-9_-]+/g, "-")
+    const base = String(value || "")
+      .trim()
+      .replace(/\.ser\.blocks\.json$|\.(?:ser|txt|json)$/i, "")
+      .replace(/[^\p{L}\p{N}_-]+/gu, "-")
       .replace(/^-+|-+$/g, "") || "my-first-script";
     return `${base}.${extension}`;
   }
 
-  function downloadText(filename, text, contentType) {
+  // Returns true when the file was saved. In VS Code the person can still
+  // cancel the save dialog.
+  async function downloadText(filename, text, contentType) {
     if (editorHost) {
-      editorHost.postMessage({ type: "saveFile", filename, text, contentType });
-      return;
+      const result = await askHost({ type: "saveFile", filename, text, contentType });
+      return Boolean(result?.saved);
     }
     const blob = new Blob([text], { type: contentType });
     const url = URL.createObjectURL(blob);
@@ -863,6 +1046,7 @@
     anchor.download = filename;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 0);
+    return true;
   }
 
   function getWorkspaceState() {
@@ -874,16 +1058,11 @@
     };
   }
 
+  // Checks the whole project before anything on screen changes, so a damaged
+  // or newer file can never wipe the current blocks.
   function loadWorkspaceState(project) {
-    if (!project || project.format !== PROJECT_FORMAT || !project.workspace) {
-      if (project?.format === "ser-blockly-project") {
-        throw new Error(
-          "This project was made with the older all-features editor. " +
-          "SER Blocks now uses a smaller beginner block set, so that file cannot be opened here."
-        );
-      }
-      throw new Error("This is not a valid SER Blocks project.");
-    }
+    const problem = projectProblem(project);
+    if (problem) throw new Error(problem);
     workspace.clear();
     Blockly.serialization.workspaces.load(project.workspace, workspace);
     elements.scriptName.value = project.scriptName || "my-first-script";
@@ -891,17 +1070,62 @@
   }
 
   function saveAutosave() {
-    try {
-      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(getWorkspaceState()));
-    } catch {
-      // Browser storage may be unavailable inside a hardened editor host.
-    }
+    clearTimeout(autosaveTimer);
+    writeStored("autosave", JSON.stringify(getWorkspaceState()));
   }
 
   function scheduleAutosave(event) {
     if (event?.isUiEvent) return;
     clearTimeout(autosaveTimer);
     autosaveTimer = setTimeout(saveAutosave, 250);
+  }
+
+  // Keeps the current blocks in the backup slot before they are replaced.
+  function backUpCurrentBlocks() {
+    if (workspace.getAllBlocks(false).length === 0) return false;
+    writeStored("previous", JSON.stringify(getWorkspaceState()));
+    updateRecoveryButtons();
+    return true;
+  }
+
+  const undoReplace = {
+    label: "Undo",
+    run: () => restorePreviousBlocks()
+  };
+
+  function restorePreviousBlocks() {
+    const saved = readStored("previous");
+    if (!saved) return;
+    let project;
+    try {
+      project = JSON.parse(saved);
+      const problem = projectProblem(project);
+      if (problem) throw new Error(problem);
+    } catch (error) {
+      hostDialog("alert", error.message || "Your last blocks could not be brought back.");
+      return;
+    }
+    // Swap, so the blocks being replaced now can be brought back too.
+    const current = workspace.getAllBlocks(false).length > 0
+      ? JSON.stringify(getWorkspaceState())
+      : null;
+    loadWorkspaceState(project);
+    writeStored("previous", current);
+    saveAutosave();
+    showLesson(null);
+    updateRecoveryButtons();
+    if (elements.recipeDialog.open) elements.recipeDialog.close();
+    showToast("Brought back your last blocks.");
+  }
+
+  function updateRecoveryButtons() {
+    elements.restorePrevious.hidden = !readStored("previous");
+    elements.downloadBroken.hidden = !readStored("broken");
+  }
+
+  async function confirmReplace(message, confirmLabel = "Replace") {
+    if (workspace.getAllBlocks(false).length === 0) return true;
+    return Boolean(await hostDialog("confirm", message, { confirmLabel }));
   }
 
   function entryAncestor(block) {
@@ -939,8 +1163,108 @@
     return false;
   }
 
+  function isInsideIf(block) {
+    let current = block.getSurroundParent();
+    while (current) {
+      if (current.type === "ser_if") return true;
+      current = current.getSurroundParent();
+    }
+    return false;
+  }
+
+  // Actions that make their own event happen again. Inside that event they
+  // start the script again, over and over.
+  const SELF_TRIGGERING_ACTIONS = Object.freeze({
+    ChangedRole: {
+      type: "ser_set_role",
+      error: "Changing a role here starts “when a player changes role” again, over and over, " +
+        "which can freeze the server. Use a different event, or put this block inside an “if” " +
+        "that checks the player's role first.",
+      warning: "Changing a role here starts “when a player changes role” again. " +
+        "Make sure the “if” check is false for the new role, or the script repeats forever."
+    },
+    Hurt: {
+      type: "ser_damage",
+      error: "Hurting players here starts “when a player is hurt” again, over and over, " +
+        "until they die. Use a different event, or put this block inside an “if”.",
+      warning: "Hurting players here starts “when a player is hurt” again. " +
+        "Make sure the “if” check stops it from repeating."
+    }
+  });
+  const SELF_TRIGGER_TARGETS = new Set(["@evPlayer", "@all", "@alivePlayers", "@scpPlayers"]);
+
+  const DROPDOWN_CHOICES = Object.freeze({
+    ser_when_event: { EVENT: ["the event", EVENT_OPTIONS] },
+    ser_when_command: { AUDIENCE: ["the command place", AUDIENCE_OPTIONS] },
+    ser_target: { TARGET: ["the player choice", TARGET_OPTIONS] },
+    ser_single_player: { TARGET: ["the player choice", SINGLE_PLAYER_OPTIONS] },
+    ser_item: { ITEM: ["the item", ITEM_OPTIONS] },
+    ser_role: { ROLE: ["the role", ROLE_OPTIONS] },
+    ser_duration: { UNIT: ["the time unit", DURATION_UNIT_OPTIONS] }
+  });
+
+  function* projectBlocks(state) {
+    if (!state || typeof state !== "object") return;
+    yield state;
+    for (const input of Object.values(state.inputs || {})) {
+      yield* projectBlocks(input?.block);
+      yield* projectBlocks(input?.shadow);
+    }
+    yield* projectBlocks(state.next?.block);
+    yield* projectBlocks(state.next?.shadow);
+  }
+
+  // Returns a message saying why a saved project can't be opened, or null.
+  // Blockly would quietly swap an unknown dropdown choice for the first one,
+  // which changes what the script does, so those are refused too.
+  function projectProblem(project) {
+    const keepsBlocks = " Your current blocks were not changed.";
+    if (!project || typeof project !== "object" || project.format !== PROJECT_FORMAT || !project.workspace) {
+      if (project?.format === "ser-blockly-project") {
+        return "This project was made with the older all-features editor. " +
+          "SER Blocks now uses a smaller beginner block set, so that file can't be opened here." + keepsBlocks;
+      }
+      return "This file isn't a SER Blocks project. Open a file saved with “Save blocks”." + keepsBlocks;
+    }
+
+    const topBlocks = project.workspace.blocks?.blocks;
+    if (topBlocks !== undefined && !Array.isArray(topBlocks)) {
+      return "This SER Blocks project is damaged, so it can't be opened." + keepsBlocks;
+    }
+    for (const top of topBlocks || []) {
+      for (const state of projectBlocks(top)) {
+        if (!Blockly.Blocks[state.type]) {
+          return "This project uses blocks that this version of SER Blocks doesn't have. " +
+            "Open it in a newer version of SER Blocks." + keepsBlocks;
+        }
+        for (const [field, [kind, options]] of Object.entries(DROPDOWN_CHOICES[state.type] || {})) {
+          const value = state.fields?.[field];
+          if (value !== undefined && !options.some(option => option[1] === value)) {
+            return `This project uses ${kind} “${value}”, which this version of SER Blocks doesn't offer.` +
+              keepsBlocks;
+          }
+        }
+      }
+    }
+
+    const probe = new Blockly.Workspace();
+    Blockly.Events.disable();
+    try {
+      Blockly.serialization.workspaces.load(project.workspace, probe);
+    } catch {
+      return "This SER Blocks project is damaged, so it can't be opened." + keepsBlocks;
+    } finally {
+      probe.dispose();
+      Blockly.Events.enable();
+    }
+    return null;
+  }
+
   function workspaceDiagnostics(generatedCode) {
-    const diagnostics = SERLanguageCore.validateGeneratedCode(generatedCode);
+    // Empty inputs are found from the blocks below, which also covers inputs
+    // inside {...}, so the text check for "..." is not needed here.
+    const diagnostics = SERLanguageCore.validateGeneratedCode(generatedCode)
+      .filter(item => item.code !== "missing-value");
     const blocks = workspace.getAllBlocks(false);
     const entries = blocks.filter(block => ENTRY_TYPES.has(block.type));
 
@@ -960,6 +1284,7 @@
       diagnostics.push({
         severity: "error",
         code: "multiple-manual-entries",
+        blockId: manualEntries[1].id,
         message: "A script can have only one “when I run this script manually” block. " +
           "Put all its actions in one block, or save each one as a separate script."
       });
@@ -967,6 +1292,7 @@
       diagnostics.push({
         severity: "error",
         code: "mixed-manual-entry",
+        blockId: manualEntries[0].id,
         message: "“When I run this script manually” can't share a script with an event or command. " +
           "Save the manual part as a separate script."
       });
@@ -977,6 +1303,7 @@
         diagnostics.push({
           severity: "error",
           code: "empty-entry",
+          blockId: entry.id,
           message: "This “When” block has nothing to do yet. Add an action inside it."
         });
       }
@@ -987,6 +1314,7 @@
           diagnostics.push({
             severity: "error",
             code: "invalid-command-name",
+            blockId: entry.id,
             message: "Command names can use only letters, numbers, - and _."
           });
         }
@@ -1000,14 +1328,56 @@
         diagnostics.push({
           severity: "error",
           code: "disconnected-block",
+          blockId: block.id,
           message: `Connect the loose “${block.toString(28, "…")}” block to a purple “When” block.`
         });
+      }
+
+      if (entry) {
+        for (const input of block.inputList) {
+          const connection = input.connection;
+          if (connection?.type === Blockly.ConnectionType.INPUT_VALUE && !connection.targetBlock()) {
+            diagnostics.push({
+              severity: "error",
+              code: "missing-value",
+              blockId: block.id,
+              message: `The “${block.toString(28, "…")}” block has an empty space. Fill it in.`
+            });
+            break;
+          }
+        }
+
+        if ((block.type === "ser_if" || block.type === "ser_repeat") && !block.getInputTargetBlock("DO")) {
+          diagnostics.push({
+            severity: "warning",
+            code: "empty-statement",
+            blockId: block.id,
+            message: block.type === "ser_if"
+              ? "This “if” block has nothing inside it. Drag the action into the gap after “then”."
+              : "This “repeat” block has nothing inside it. Drag the actions to repeat into the gap after “do”."
+          });
+        }
+
+        if (entry.type === "ser_when_event") {
+          const selfTrigger = SELF_TRIGGERING_ACTIONS[entry.getFieldValue("EVENT")];
+          if (selfTrigger?.type === block.type &&
+              SELF_TRIGGER_TARGETS.has(targetFromInput(block, "TARGET"))) {
+            const guarded = isInsideIf(block);
+            diagnostics.push({
+              severity: guarded ? "warning" : "error",
+              code: "self-trigger",
+              blockId: block.id,
+              message: guarded ? selfTrigger.warning : selfTrigger.error
+            });
+          }
+        }
       }
 
       if (block.type === "ser_reply" && entry?.type !== "ser_when_command") {
         diagnostics.push({
           severity: "warning",
           code: "reply-outside-command",
+          blockId: block.id,
           message: "“Reply” is clearest inside a command. Use a hint or broadcast for event scripts."
         });
       }
@@ -1015,6 +1385,7 @@
       if (!["ser_target", "ser_single_player"].includes(block.type)) continue;
       const target = block.getFieldValue("TARGET");
       if (!entry) continue;
+      const targetName = `“${capitalise(TARGET_LABELS[target])}”`;
 
       if (entry.type === "ser_when_event") {
         const eventName = entry.getFieldValue("EVENT");
@@ -1022,22 +1393,27 @@
           diagnostics.push({
             severity: "error",
             code: "sender-in-event",
-            message: "“The player who used the command” only exists in a command script."
+            blockId: block.id,
+            message: `${targetName} only works in a command script. Choose a player from this event instead.`
           });
         }
-        if (target.startsWith("@ev") && !eventVariables(eventName).has(target)) {
+        const unavailable = target.startsWith("@ev") && !eventVariables(eventName).has(target);
+        if (unavailable) {
           diagnostics.push({
             severity: "error",
             code: "event-player-unavailable",
-            message: `${TARGET_LABELS[target]} is not provided when ${EVENT_LABELS[eventName]}.`
+            blockId: block.id,
+            message: `${targetName} isn't available when ${EVENT_LABELS[eventName]}. ` +
+              "Choose “all players” or a different event."
           });
         }
-        if (target === "@evAttacker" &&
+        if (!unavailable && target === "@evAttacker" &&
             !isInsideExistsCondition(block, target) &&
             !isProtectedByExists(block, target)) {
           diagnostics.push({
             severity: "warning",
             code: "unguarded-attacker",
+            blockId: block.id,
             message: "An attacker is sometimes missing. Put attacker actions inside “if player exists”."
           });
         }
@@ -1045,7 +1421,8 @@
         diagnostics.push({
           severity: "error",
           code: "event-player-outside-event",
-          message: `${TARGET_LABELS[target]} only exists in an event script.`
+          blockId: block.id,
+          message: `${targetName} only works in an event script.`
         });
       } else if (target === "@sender" &&
           entry.type === "ser_when_command" &&
@@ -1053,12 +1430,14 @@
         diagnostics.push({
           severity: "error",
           code: "sender-in-server-command",
+          blockId: block.id,
           message: "A server-console command has no player sender. Choose a player target instead."
         });
       } else if (target === "@sender" && entry.type === "ser_when_manual") {
         diagnostics.push({
           severity: "warning",
           code: "sender-in-manual-script",
+          blockId: block.id,
           message: "A manually run script has a player sender only when a player or admin starts it."
         });
       }
@@ -1073,6 +1452,14 @@
       unique.push(diagnostic);
     }
     return unique;
+  }
+
+  function focusBlock(blockId) {
+    const block = blockId ? workspace.getBlockById(blockId) : null;
+    if (!block) return;
+    workspace.centerOnBlock?.(blockId);
+    block.select?.();
+    showLesson(block);
   }
 
   function renderDiagnostics(diagnostics, hasCode) {
@@ -1090,13 +1477,34 @@
     for (const diagnostic of visibleDiagnostics) {
       const item = document.createElement("li");
       item.dataset.severity = diagnostic.severity;
-      item.textContent = `${diagnostic.line ? `Line ${diagnostic.line}: ` : ""}${diagnostic.message}`;
+      const text = `${diagnostic.line ? `Line ${diagnostic.line}: ` : ""}${diagnostic.message}`;
+      if (diagnostic.blockId && workspace.getBlockById(diagnostic.blockId)) {
+        // Clicking a problem shows the block it is about.
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "diagnostic-link";
+        button.textContent = text;
+        button.title = "Show this block";
+        button.addEventListener("click", () => focusBlock(diagnostic.blockId));
+        item.appendChild(button);
+      } else {
+        item.textContent = text;
+      }
       elements.diagnostics.appendChild(item);
     }
 
     const canExport = hasCode && errors.length === 0;
     elements.copy.disabled = !canExport;
     elements.download.disabled = !canExport;
+    const blockedReason = !hasCode
+      ? "Add blocks first."
+      : errors.length > 0
+        ? `Fix ${errors.length === 1 ? "the problem" : `the ${errors.length} problems`} in Script check first.`
+        : "";
+    elements.download.title = blockedReason;
+    // Only problems get a visible hint; an empty workspace already says "Start here".
+    elements.downloadHint.textContent = hasCode ? blockedReason : "";
+    elements.downloadHint.hidden = !hasCode || !blockedReason;
 
     if (errors.length > 0) {
       elements.statusBadge.dataset.state = "error";
@@ -1113,6 +1521,18 @@
     }
   }
 
+  function commandUseText(block) {
+    const command = block.getFieldValue("COMMAND").trim() || "heal";
+    switch (block.getFieldValue("AUDIENCE")) {
+      case "remoteAdmin":
+        return `Admins type ${command} in the Remote Admin console.`;
+      case "server":
+        return `Type ${command} in the server console.`;
+      default:
+        return `Players type .${command} in their game console. They open it with the ~ key.`;
+    }
+  }
+
   const LESSONS = {
     ser_when_event: {
       title: block => `When ${EVENT_LABELS[block.getFieldValue("EVENT")]}`,
@@ -1122,7 +1542,8 @@
     },
     ser_when_command: {
       title: "Make a player command",
-      text: "The word in this block becomes a real custom SER command. The attached actions run when someone uses it.",
+      text: block => "The word in this block becomes a real SER command, and the attached actions run " +
+        `when someone uses it. ${commandUseText(block)}`,
       tip: "Use “the player who used the command” to affect the person who typed it."
     },
     ser_when_manual: {
@@ -1131,14 +1552,16 @@
       tip: "This is useful for announcements and one-off server actions."
     },
     ser_target: {
-      title: block => TARGET_LABELS[block.getFieldValue("TARGET")],
+      title: block => capitalise(TARGET_LABELS[block.getFieldValue("TARGET")]),
       text: "A player target tells an action who should receive it or be changed by it.",
-      tip: "Event players work only with compatible event starts; command users work with command starts."
+      tip: "“The player from this event” works only with events that have a player, such as a player joining. " +
+        "“The player who used the command” works only in commands."
     },
     ser_single_player: {
-      title: block => TARGET_LABELS[block.getFieldValue("TARGET")],
-      text: "Teleporting needs one destination player, so this block offers only event and command players.",
-      tip: "Groups such as “all players” cannot be a teleport destination."
+      title: block => capitalise(TARGET_LABELS[block.getFieldValue("TARGET")]),
+      text: "Some blocks need exactly one player, such as a teleport destination or a check. " +
+        "Groups like “all players” can't go here.",
+      tip: "If the player might be missing, such as an attacker, check “if player exists” first."
     },
     ser_broadcast: {
       title: "Show a large message",
@@ -1178,7 +1601,8 @@
     ser_set_role: {
       title: "Change a role",
       text: "This becomes SER’s SetRole method and respawns the selected player as another role.",
-      tip: "Role changes can also reset inventory and move the player."
+      tip: "Role changes can also reset inventory and move the player. " +
+        "Don't use this inside “when a player changes role” without an “if” check."
     },
     ser_teleport: {
       title: "Teleport to another player",
@@ -1187,7 +1611,7 @@
     },
     ser_clear_inventory: {
       title: "Remove inventory items",
-      text: "This becomes SER’s ClearInventory method and destroys the selected players’ held items.",
+      text: "This becomes SER’s ClearInventory method and removes every item and all ammo from the selected players.",
       tip: "This cannot be undone by the script."
     },
     ser_if: {
@@ -1221,14 +1645,14 @@
       tip: "Waits are useful between messages or repeated actions."
     },
     ser_stop: {
-      title: "Stop this run",
-      text: "SER stops this script section immediately and ignores blocks after this one.",
+      title: "Stop the script",
+      text: "Stops the script here. Blocks below it don't run.",
       tip: "Use it after a condition when the rest of the script should not run."
     },
     ser_text: {
       title: "The words players see",
-      text: "Write the message exactly as you want it to appear.",
-      tip: "SER’s generated quote and escape syntax is handled for you."
+      text: "Type the message exactly as players should see it. Quotes and braces are fine.",
+      tip: "Write <br> to start a new line."
     },
     ser_duration: {
       title: "How long it lasts",
@@ -1280,6 +1704,68 @@
       : lesson.tip;
   }
 
+  // Writes one "Try it" step. Strings are plain text and [text] arrays are
+  // shown as code.
+  function tryItStep(...parts) {
+    const item = document.createElement("li");
+    for (const part of parts) {
+      if (Array.isArray(part)) {
+        const code = document.createElement("code");
+        code.textContent = part[0];
+        item.appendChild(code);
+      } else {
+        item.appendChild(document.createTextNode(part));
+      }
+    }
+    return item;
+  }
+
+  function renderTryItSteps() {
+    const filename = safeFilename(elements.scriptName.value, "ser");
+    const scriptName = filename.replace(/\.ser$/, "");
+    const entries = workspace.getTopBlocks(true).filter(block => ENTRY_TYPES.has(block.type));
+    const steps = [
+      tryItStep("Put ", [filename], " in the SER script folder. Run ", ["serhelp start"],
+        " on the server to see where that is."),
+      tryItStep("If your host doesn't accept ", [".ser"], " files, rename it to ", [`${scriptName}.txt`], ".")
+    ];
+
+    const seen = new Set();
+    for (const entry of entries) {
+      let step = null;
+      if (entry.type === "ser_when_event") {
+        const label = EVENT_LABELS[entry.getFieldValue("EVENT")];
+        if (seen.has(`event:${label}`)) continue;
+        seen.add(`event:${label}`);
+        step = tryItStep("Run ", ["serreload"], `. Then wait until ${label}.`);
+      } else if (entry.type === "ser_when_command") {
+        const command = entry.getFieldValue("COMMAND").trim() || "heal";
+        const audience = entry.getFieldValue("AUDIENCE");
+        if (seen.has(`command:${command}:${audience}`)) continue;
+        seen.add(`command:${command}:${audience}`);
+        step = audience === "remoteAdmin"
+          ? tryItStep("Run ", ["serreload"], ". Then type ", [command], " in the Remote Admin console.")
+          : audience === "server"
+            ? tryItStep("Run ", ["serreload"], ". Then type ", [command], " in the server console.")
+            : tryItStep("Run ", ["serreload"], ". Then type ", [`.${command}`],
+              " in your game console. Open it with the ~ key.");
+      } else if (!seen.has("manual")) {
+        seen.add("manual");
+        step = tryItStep("Run ", [`serrun ${scriptName}`], " to start it.");
+      }
+      if (step) steps.push(step);
+    }
+    if (entries.length === 0) {
+      steps.push(tryItStep("Add a purple “When” block first. The next step depends on how the script starts."));
+    }
+
+    steps.push(
+      tryItStep("After changing the file, run ", ["serreload"], " again."),
+      tryItStep("If nothing happens, run ", ["serstatus"], " to see what went wrong.")
+    );
+    elements.tryItSteps.replaceChildren(...steps);
+  }
+
   function updateEditor() {
     let generatedCode = "";
     try {
@@ -1298,6 +1784,7 @@
       "# Choose an idea or drag in a purple “When” block to begin.";
     const diagnostics = workspaceDiagnostics(generatedCode);
     renderDiagnostics(diagnostics, Boolean(generatedCode.trim()));
+    renderTryItSteps();
     elements.emptyButton.hidden = workspace.getAllBlocks(false).length > 0;
   }
 
@@ -1363,17 +1850,29 @@
     return block;
   }
 
-  function loadRecipe(recipe) {
+
+  async function loadRecipe(recipe) {
+    const replace = await confirmReplace(
+      `Replace your current blocks with “${recipe.title}”? You can bring them back afterwards with Undo.`
+    );
+    if (!replace) return;
+    const backedUp = backUpCurrentBlocks();
     workspace.clear();
     recipe.build();
     elements.scriptName.value = recipe.filename;
+    // New blocks finish drawing on the next frame. Draw them now so the
+    // layout and zoom below measure the real size of the recipe.
+    Blockly.renderManagement?.triggerQueuedRenders?.(workspace);
     workspace.cleanUp();
     workspace.zoomToFit();
     elements.recipeDialog.close();
     saveAutosave();
     updateEditor();
     showLesson(null);
-    showToast(`Loaded “${recipe.title}”. Change any block to make it yours.`);
+    showToast(
+      `Loaded “${recipe.title}”. Change any block to make it yours.`,
+      backedUp ? { action: undoReplace } : {}
+    );
   }
 
   const RECIPES = [
@@ -1424,9 +1923,9 @@
         const heal = newBlock("ser_heal");
         plug(heal, "TARGET", targetValue("@sender"));
         plug(heal, "AMOUNT", numberValue(35));
-        const feedback = hint("@sender", 4, "You recovered 35 health.");
+        const feedback = hint("@sender", 4, "You were healed.");
         const reply = newBlock("ser_reply");
-        plug(reply, "MESSAGE", textValue("You were healed."));
+        plug(reply, "MESSAGE", textValue("Done."));
         attach(root, "DO", heal);
         connectNext(heal, feedback);
         connectNext(feedback, reply);
@@ -1476,23 +1975,24 @@
   }
 
   function openRecipes() {
+    updateRecoveryButtons();
     if (typeof elements.recipeDialog.showModal === "function") {
-      elements.recipeDialog.showModal();
+      if (!elements.recipeDialog.open) elements.recipeDialog.showModal();
     } else {
       elements.recipeDialog.setAttribute("open", "");
     }
   }
 
-  function clearWorkspace(askFirst = true) {
-    if (askFirst && workspace.getAllBlocks(false).length > 0 &&
-        !window.confirm("Clear these blocks and start a new script?")) {
-      return;
-    }
+  async function clearWorkspace(message) {
+    if (!(await confirmReplace(message, "Clear"))) return false;
+    const backedUp = backUpCurrentBlocks();
     workspace.clear();
     elements.scriptName.value = "my-first-script";
     saveAutosave();
     updateEditor();
     showLesson(null);
+    if (backedUp) showToast("Started a new script.", { action: undoReplace });
+    return true;
   }
 
   document.getElementById("recipesBtn").addEventListener("click", openRecipes);
@@ -1500,23 +2000,46 @@
   document.getElementById("closeRecipesBtn").addEventListener("click", () => {
     elements.recipeDialog.close();
   });
-  document.getElementById("blankRecipeBtn").addEventListener("click", () => {
-    clearWorkspace(false);
-    elements.recipeDialog.close();
+  document.getElementById("blankRecipeBtn").addEventListener("click", async () => {
+    const cleared = await clearWorkspace(
+      "Clear your current blocks and start with an empty workspace? You can bring them back afterwards with Undo."
+    );
+    if (cleared) elements.recipeDialog.close();
   });
+  elements.restorePrevious.addEventListener("click", restorePreviousBlocks);
+  elements.downloadBroken.addEventListener("click", async () => {
+    const saved = readStored("broken");
+    if (!saved) return;
+    const downloaded = await downloadText("blocks-that-did-not-open.ser.blocks.json", saved, "application/json");
+    if (downloaded) {
+      writeStored("broken", null);
+      updateRecoveryButtons();
+    }
+  });
+  // Clicks on the dialog's own padding also report the dialog as the target,
+  // so close only when the click is outside its box.
   elements.recipeDialog.addEventListener("click", event => {
-    if (event.target === elements.recipeDialog) elements.recipeDialog.close();
+    if (event.target !== elements.recipeDialog) return;
+    const box = elements.recipeDialog.getBoundingClientRect();
+    const inside = event.clientX >= box.left && event.clientX <= box.right &&
+      event.clientY >= box.top && event.clientY <= box.bottom;
+    if (!inside) elements.recipeDialog.close();
   });
 
-  document.getElementById("newBtn").addEventListener("click", () => clearWorkspace(true));
+  document.getElementById("newBtn").addEventListener("click", () => clearWorkspace(
+    "Clear these blocks and start a new script? You can bring them back afterwards with Undo."
+  ));
 
-  document.getElementById("saveProjectBtn").addEventListener("click", () => {
-    downloadText(
-      safeFilename(elements.scriptName.value, "ser.blocks.json"),
+  document.getElementById("saveProjectBtn").addEventListener("click", async () => {
+    const filename = safeFilename(elements.scriptName.value, "ser.blocks.json");
+    const saved = await downloadText(
+      filename,
       JSON.stringify(getWorkspaceState(), null, 2),
       "application/json"
     );
-    showToast("Saved an editable blocks project.");
+    if (saved) {
+      showToast(`Saved ${filename}. Use “Open blocks” to keep working on it later.`, { duration: 6000 });
+    }
   });
 
   document.getElementById("loadProjectBtn").addEventListener("click", () => {
@@ -1527,10 +2050,27 @@
     const file = elements.projectFile.files?.[0];
     if (!file) return;
     try {
-      loadWorkspaceState(JSON.parse(await file.text()));
-      showToast("Opened your blocks project.");
+      if (/\.(?:ser|txt)$/i.test(file.name)) {
+        throw new Error(
+          "SER Blocks can open only projects saved with “Save blocks” (.ser.blocks.json). " +
+          "To change a .ser script, open it in a text editor such as VS Code."
+        );
+      }
+      let project;
+      try {
+        project = JSON.parse(await file.text());
+      } catch {
+        throw new Error("This file isn't a SER Blocks project. Open a file saved with “Save blocks”.");
+      }
+      const problem = projectProblem(project);
+      if (problem) throw new Error(problem);
+      const backedUp = backUpCurrentBlocks();
+      loadWorkspaceState(project);
+      saveAutosave();
+      showLesson(null);
+      showToast(`Opened ${file.name}.`, backedUp ? { action: undoReplace } : {});
     } catch (error) {
-      window.alert(error.message || "Could not open this blocks project.");
+      await hostDialog("alert", error.message || "Could not open this blocks project.");
     } finally {
       elements.projectFile.value = "";
     }
@@ -1548,20 +2088,36 @@
     showToast("Copied the SER code.");
   });
 
-  elements.download.addEventListener("click", () => {
+  elements.download.addEventListener("click", async () => {
     if (elements.download.disabled) return;
     const filename = safeFilename(elements.scriptName.value, "ser");
-    downloadText(filename, elements.codeOutput.value, "text/plain;charset=utf-8");
-    // Event and command scripts only start working after serreload picks them up.
-    const isManualScript = workspace.getAllBlocks(false)
-      .every(block => !ENTRY_TYPES.has(block.type) || block.type === "ser_when_manual");
-    showToast(isManualScript
-      ? `Downloaded. Put it in the SER script directory, then run serrun ${filename.replace(/\.ser$/, "")}.`
-      : "Downloaded. Put it in the SER script directory, then run serreload.");
+    const saved = await downloadText(filename, elements.codeOutput.value, "text/plain;charset=utf-8");
+    if (!saved) return;
+    elements.tryItPanel.open = true;
+    showToast(
+      `${editorHost ? "Saved" : "Downloaded"} ${filename}. Follow “Try it on your server” to run it.`,
+      { duration: 7000 }
+    );
   });
 
-  elements.scriptName.addEventListener("input", scheduleAutosave);
+  if (editorHost) elements.download.textContent = "Save .ser";
+
+  elements.scriptName.addEventListener("input", event => {
+    scheduleAutosave(event);
+    renderTryItSteps();
+  });
   window.addEventListener("resize", () => Blockly.svgResize(workspace));
+
+  // Two browser tabs share one saved copy, and the tab changed last wins.
+  let warnedAboutOtherTab = false;
+  window.addEventListener("storage", event => {
+    if (editorHost || event.key !== AUTOSAVE_KEY || warnedAboutOtherTab) return;
+    warnedAboutOtherTab = true;
+    showToast(
+      "SER Blocks is also open in another tab. When you reload, only the blocks changed last are kept.",
+      { duration: 9000 }
+    );
+  });
 
   workspace.addChangeListener(event => {
     updateEditor();
@@ -1575,18 +2131,25 @@
   });
 
   let restored = false;
-  try {
-    const saved = JSON.parse(localStorage.getItem(AUTOSAVE_KEY));
-    if (saved?.workspace) {
-      loadWorkspaceState(saved);
+  const savedBlocks = readStored("autosave");
+  if (savedBlocks) {
+    try {
+      loadWorkspaceState(JSON.parse(savedBlocks));
       restored = true;
+    } catch (error) {
+      // Keep the saved copy instead of letting the next change overwrite it.
+      writeStored("broken", savedBlocks);
+      setTimeout(() => showToast(
+        "SER Blocks couldn't open your last blocks, so it kept a copy. " +
+        "To save that copy, choose “Choose an idea”, then “Download the blocks that didn't open”.",
+        { duration: 12000 }
+      ), 0);
     }
-  } catch {
-    // Ignore corrupt or blocked browser storage and begin with the recipe chooser.
   }
 
   updateEditor();
   showLesson(null);
+  updateRecoveryButtons();
   if (!restored || workspace.getAllBlocks(false).length === 0) {
     setTimeout(openRecipes, 0);
   }

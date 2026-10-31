@@ -1,42 +1,73 @@
 // Shared line scanner for quoted SER text and `{...}` / `(...)` expressions.
 // Quoted text may contain `{...}` interpolations, which may in turn contain
-// further quoted text. Inside text, `~` escapes the next character, so `~"`
-// and `~{` stay literal.
+// further quoted text. Like SER's tokenizer, a backtick inside a quote or
+// bracket makes the next character plain, so `` `" `` and `` `{ `` stay text.
+// A `{...}` group written as `~{...}` inside text is shown as-is by SER instead
+// of being run, so it is tracked as a literal group.
 function createSerLineScanner() {
-    return { stack: [], escaped: false };
+    return { stack: [], escaped: false, previous: null };
 }
 
 function stepSerLineScanner(state, current, index) {
     const top = state.stack[state.stack.length - 1];
+    const previous = state.previous;
+    state.previous = current;
+
+    if (state.escaped) {
+        state.escaped = false;
+        return;
+    }
+    if (current === '`' && top) {
+        state.escaped = true;
+        return;
+    }
+
     if (top?.kind === 'quote') {
-        if (state.escaped) {
-            state.escaped = false;
-            return;
-        }
-        if (current === '~') {
-            state.escaped = true;
-        } else if (current === '"') {
+        if (current === '"') {
             top.end = index;
             state.stack.pop();
         } else if (current === '{') {
-            state.stack.push({ kind: 'bracket', character: '{', index, interpolation: true });
+            const literal = previous === '~';
+            state.stack.push({ kind: 'bracket', character: '{', index, interpolation: !literal, literal });
         }
         return;
     }
 
     if (current === '"') {
         state.stack.push({ kind: 'quote', start: index, end: null });
-        state.escaped = false;
     } else if (current === '{' || current === '(') {
-        state.stack.push({ kind: 'bracket', character: current, index, interpolation: false });
+        state.stack.push({
+            kind: 'bracket',
+            character: current,
+            index,
+            interpolation: false,
+            literal: Boolean(top?.literal)
+        });
     } else if ((current === '}' || current === ')') && top?.kind === 'bracket') {
         state.stack.pop();
     }
 }
 
+// The quote the position is in. Text inside a `~{...}` group counts as part
+// of the surrounding quote, because SER shows it as plain text.
 function activeQuoteOf(state) {
-    const top = state.stack[state.stack.length - 1];
-    return top?.kind === 'quote' ? top : null;
+    for (let depth = state.stack.length - 1; depth >= 0; depth--) {
+        const frame = state.stack[depth];
+        if (frame.kind === 'quote') return frame;
+        if (!frame.literal) return null;
+    }
+    return null;
+}
+
+// True when the position is in plain quoted text, where SER does not read
+// variables or methods (outside any `{...}` interpolation).
+function isInPlainText(lineText, character) {
+    const state = createSerLineScanner();
+    const limit = Math.min(character, lineText.length);
+    for (let index = 0; index < limit; index++) {
+        stepSerLineScanner(state, lineText[index], index);
+    }
+    return activeQuoteOf(state) !== null;
 }
 
 function findQuotedStringAtPosition(lineText, character) {
@@ -99,7 +130,7 @@ function getMethodCallContext(lineText, cursorCharacter, methods) {
 
     let frameDepth = -1;
     for (let depth = state.stack.length - 1; depth >= 0; depth--) {
-        if (state.stack[depth].kind === 'bracket') {
+        if (state.stack[depth].kind === 'bracket' && !state.stack[depth].literal) {
             frameDepth = depth;
             break;
         }
@@ -157,6 +188,7 @@ function getMethodCallContext(lineText, cursorCharacter, methods) {
 
 module.exports = {
     findQuotedStringAtPosition,
+    isInPlainText,
     getMethodCallContext,
     tokenizeSerExpression
 };

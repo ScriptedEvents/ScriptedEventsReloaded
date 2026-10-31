@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "SER",
-  "scopeName": "source.txt",
+  "scopeName": "source.ser",
   "patterns": [
     {"include": "#comments"},
     {"include": "#flags"},
@@ -13,16 +13,25 @@
     {"include": "#round-expressions"},
     {"include": "#variables"},
     {"include": "#operators"},
+    {"include": "#numbers"},
     {"include": "#constants"},
     {"include": "#assignments"}
   ],
   "repository": {
     "comments": {
-      "match": "(\\s\\s+|^\\s*)#\\s.*$",
-      "name": "comment.line.ser"
+      "match": "(?:^|(?<=\\s))#.*$",
+      "name": "comment.line.number-sign.ser"
     },
     "flags": {
       "patterns": [
+        {
+          "match": "^\\s*(!--)\\s+(OnEvent|OnPMER|OnUCR)\\s+([A-Za-z0-9_]+)",
+          "captures": {
+            "1": {"name": "keyword.control.ser"},
+            "2": {"name": "keyword.control.ser"},
+            "3": {"name": "entity.name.function.event.ser"}
+          }
+        },
         {
           "match": "^\\s*(!--)\\s+(OnEvent|OnPMER|OnUCR|OnCRole|InteractableToyEvent|OnCustomTrigger|CustomCommand|Function)(\\s*)",
           "captures": {
@@ -51,22 +60,25 @@
       ]
     },
     "strings": {
+      "comment": "Text ends at its closing quote or at the end of the line. A backtick makes the next character plain text.",
       "begin": "\"",
-      "beginCaptures": [
-        {"name": "string.quoted.double"}
-      ],
-      "endCaptures": [
-        {"name": "string.quoted.double"}
-      ],
-      "end": "\"",
+      "end": "\"|$",
+      "name": "string.quoted.double.ser",
+      "beginCaptures": {
+        "0": {"name": "punctuation.definition.string.begin.ser"}
+      },
+      "endCaptures": {
+        "0": {"name": "punctuation.definition.string.end.ser"}
+      },
       "patterns": [
-        {"include": "#variables" },
-        {"include": "#curly-expressions" },
+        {"include": "#text-escapes"},
+        {"include": "#literal-text-groups"},
+        {"include": "#curly-expressions"},
         {
           "match": "<\\S*?>",
           "name": "string.formatting.ser"
         },
-        { 
+        {
           "match": "(%)(\\w+)(%)",
           "captures": {
             "1": {"name": "punctuation.definition.variable.ser"},
@@ -75,13 +87,40 @@
           }
         },
         {
-          "match": "([^\\{\"%<]|%(?!\\w+%)|<(?=\\s|>))+",
+          "match": "[^{\"%<`~]+",
           "name": "string.quoted.double.ser"
         },
         {
           "match": ".",
           "name": "string.quoted.double.ser"
         }
+      ]
+    },
+    "text-escapes": {
+      "match": "`.",
+      "name": "constant.character.escape.ser"
+    },
+    "literal-text-groups": {
+      "comment": "SER shows a ~{...} group in text as written instead of running it.",
+      "begin": "(~)(\\{)",
+      "end": "\\}|$",
+      "name": "string.quoted.double.literal.ser",
+      "beginCaptures": {
+        "1": {"name": "constant.character.escape.ser"},
+        "2": {"name": "string.quoted.double.literal.ser"}
+      },
+      "patterns": [
+        {"include": "#text-escapes"},
+        {"include": "#literal-braces"}
+      ]
+    },
+    "literal-braces": {
+      "begin": "\\{",
+      "end": "\\}|$",
+      "name": "string.quoted.double.literal.ser",
+      "patterns": [
+        {"include": "#text-escapes"},
+        {"include": "#literal-braces"}
       ]
     },
     "keywords": {
@@ -123,11 +162,11 @@
     "curly-expressions": {
       "begin": "\\{",
       "beginCaptures": {
-        "0": { "name": "punctuation.definition.separator" }
+        "0": {"name": "punctuation.definition.separator"}
       },
-      "end": "\\}",
+      "end": "\\}|$",
       "endCaptures": {
-        "0": { "name": "punctuation.definition.separator" }
+        "0": {"name": "punctuation.definition.separator"}
       },
       "patterns": [
         {
@@ -138,6 +177,7 @@
         {"include": "#variables"},
         {"include": "#strings"},
         {"include": "#operators"},
+        {"include": "#numbers"},
         {"include": "#constants"}
       ]
     },
@@ -146,15 +186,17 @@
       "beginCaptures": {
         "0": {"name": "punctuation.section.parens.begin.ser"}
       },
-      "end": "\\)",
+      "end": "\\)|$",
       "endCaptures": {
         "0": {"name": "punctuation.section.parens.end.ser"}
       },
       "patterns": [
         {"include": "#curly-expressions"},
+        {"include": "#round-expressions"},
         {"include": "#variables"},
         {"include": "#strings"},
         {"include": "#operators"},
+        {"include": "#numbers"},
         {"include": "#constants"}
       ]
     },
@@ -180,6 +222,11 @@
           "name": "keyword.operator.ser"
         }
       ]
+    },
+    "numbers": {
+      "comment": "Numbers, durations such as 5s or 100ms, and percentages.",
+      "match": "(?<![\\w@$&*.])-?\\d+(?:\\.\\d+)?(?:ms|s|m|h|%)?(?![\\w.])",
+      "name": "constant.numeric.ser"
     },
     "constants": {
       "match": "\\b(true|false)\\b",

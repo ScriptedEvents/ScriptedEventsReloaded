@@ -1,29 +1,25 @@
 # Scripted Events Reloaded
 
-Language support and a guided blocks editor for Scripted Events Reloaded 1.0.
-The extension is generated from the same method, flag, event, variable, and
-property manifest used by the plugin's built-in `serhelp` reference.
+Write Scripted Events Reloaded (SER) scripts for SCP: Secret Laboratory
+servers with colours, help on hover and suggestions as you type.
 
-Language features include:
+- Hover a method, keyword, flag, event or variable to see what it does.
+- Get suggestions for methods, flags, events and variables, and for the
+  allowed values of each method argument, such as roles or items.
+- Inside an event section, `@ev` suggests the variables that event gives
+  you, such as `@evPlayer`.
+- See problems before you load the script, such as a missing `end`, a
+  missing event name or a misspelled event.
+- **SER: Open Blocks Editor** opens SER Blocks, a beginner editor that builds
+  a script from blocks and guided ideas. It starts a new script; it can't open
+  an existing `.ser` file.
 
-- hover documentation for methods, method arguments, keywords, flags and flag arguments;
-- method and keyword completions at the beginning of a SER line;
-- signature help that follows the currently typed method argument;
-- value documentation and immediate completions for `EnumArgument` and `OptionsArgument` parameters;
-- `run` completions for functions declared earlier in the script, including argument placeholders;
-- variable completions filtered by the `@`, `$`, `&` and `*` type prefixes;
-- global-variable completions collected from every SER script in the workspace;
-- flag, flag-argument and `OnEvent` event-name completions, with flag arguments resolved against the nearest section above them.
-- shared diagnostics for incomplete values, malformed function calls, unclosed
-  statements and unsafe forever loops;
-- the same **SER Blocks** beginner editor shipped as the standalone editor,
-  available through **SER: Open Blocks Editor**. It uses guided recipes and a
-  deliberately small block set; the text editor remains the path to the full
-  SER language.
+VS Code treats `.ser` files as SER automatically. If your host only accepts `.txt`
+scripts, add this to your VS Code settings so those files get SER help too:
 
-SER associates `.ser` files automatically. The plugin also accepts `.txt`
-scripts for hosting-panel compatibility; in VS Code, choose the SER language
-mode manually when editing one of those files.
+```json
+"files.associations": { "**/Scripted Events Reloaded/**/*.txt": "ser" }
+```
 
 Start with the
 [SER 1.0 documentation](https://github.com/ScriptedEvents/ScriptedEventsReloaded/tree/main/docs),

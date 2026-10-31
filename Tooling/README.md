@@ -21,7 +21,8 @@ npm run verify
 The build:
 
 1. reads the generated SER manifest;
-2. builds the standalone `SER Visual Editor.html`;
+2. builds the standalone `SER Visual Editor.html`, with Blockly's icons built
+   in so the single file works when shared on its own;
 3. copies the same editor into the VS Code extension;
 4. copies the shared language core and extension source into `out`;
 5. copies the repository license and third-party notices into the extension.

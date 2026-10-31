@@ -39,48 +39,91 @@ const editorSource = fs.readFileSync(paths.editor, "utf8");
 const extensionSource = fs.readFileSync(paths.extensionSource, "utf8");
 const extensionEditorLogic = fs.readFileSync(paths.extensionEditorLogic, "utf8");
 
-function buildEditorHtml(mediaPath, webview = false) {
-  const editor = editorSource.replaceAll("__SER_BLOCKLY_MEDIA__", mediaPath);
+const MEDIA_TYPES = {
+  ".cur": "image/x-icon",
+  ".gif": "image/gif",
+  ".png": "image/png",
+  ".svg": "image/svg+xml"
+};
+
+// The standalone editor is shared as a single HTML file, so Blockly's icons
+// and cursors are embedded in it instead of being loaded from a media folder.
+function inlineBlocklyMedia() {
+  const files = {};
+  for (const name of fs.readdirSync(paths.blocklyMedia).sort()) {
+    const type = MEDIA_TYPES[path.extname(name).toLowerCase()];
+    if (!type) continue;
+    const content = fs.readFileSync(path.join(paths.blocklyMedia, name)).toString("base64");
+    files[name] = `data:${type};base64,${content}`;
+  }
+  return files;
+}
+
+function assertMarker(text, marker) {
+  if (!text.includes(marker)) throw new Error(`Missing build marker ${marker}`);
+}
+
+// String.replace reads "$&", "$'" and "$$" in a string replacement as
+// patterns. Embedded sources can contain them, so always pass a function.
+function insert(text, marker, replacement) {
+  assertMarker(text, marker);
+  return text.replace(marker, () => replacement);
+}
+
+function buildEditorHtml({ webview }) {
+  assertMarker(editorSource, "__SER_BLOCKLY_MEDIA__");
+  assertMarker(editorSource, '"__SER_BLOCKLY_INLINE_MEDIA__"');
+  const mediaPath = webview ? "__SER_WEBVIEW_MEDIA__/" : "ser-inline-media/";
+  const inlineMedia = webview ? "null" : JSON.stringify(inlineBlocklyMedia(), null, 2);
+  const editor = editorSource
+    .replaceAll("__SER_BLOCKLY_MEDIA__", () => mediaPath)
+    .replaceAll('"__SER_BLOCKLY_INLINE_MEDIA__"', () => inlineMedia);
   const scriptOpen = webview ? '<script nonce="__SER_WEBVIEW_NONCE__">' : "<script>";
-  return template
-    .replace("<!-- SER_TOOLING_STYLES -->", `<style>\n${styles}\n</style>`)
-    .replace("<!-- SER_TOOLING_BLOCKLY -->", `${scriptOpen}\n${blockly}\n</script>`)
-    .replace(
-      "<!-- SER_TOOLING_MANIFEST -->",
-      `${scriptOpen}\nconst SER_TRUTH_TABLE = ${JSON.stringify(manifest, null, 2)};\n</script>`
-    )
-    .replace("<!-- SER_TOOLING_CORE -->", `${scriptOpen}\n${core}\n</script>`)
-    .replace("<!-- SER_TOOLING_EDITOR -->", `${scriptOpen}\n${editor}\n</script>`);
+  let html = template;
+  html = insert(html, "<!-- SER_TOOLING_STYLES -->", `<style>\n${styles}\n</style>`);
+  html = insert(html, "<!-- SER_TOOLING_BLOCKLY -->", `${scriptOpen}\n${blockly}\n</script>`);
+  html = insert(
+    html,
+    "<!-- SER_TOOLING_MANIFEST -->",
+    `${scriptOpen}\nconst SER_TRUTH_TABLE = ${JSON.stringify(manifest, null, 2)};\n</script>`
+  );
+  html = insert(html, "<!-- SER_TOOLING_CORE -->", `${scriptOpen}\n${core}\n</script>`);
+  html = insert(html, "<!-- SER_TOOLING_EDITOR -->", `${scriptOpen}\n${editor}\n</script>`);
+  return html;
 }
 
 fs.mkdirSync(editorDistributionDirectory, { recursive: true });
 fs.mkdirSync(extensionOutputDirectory, { recursive: true });
 
-const standaloneHtml = buildEditorHtml("Tooling/visual-editor/dist/media/");
-const extensionHtml = buildEditorHtml("__SER_WEBVIEW_MEDIA__/", true);
+const standaloneHtml = buildEditorHtml({ webview: false });
+const extensionHtml = buildEditorHtml({ webview: true });
 const manifestJson = `${JSON.stringify(manifest, null, 2)}\n`;
 
-fs.writeFileSync(path.join(editorDistributionDirectory, "index.html"), standaloneHtml);
-fs.writeFileSync(path.join(editorDistributionDirectory, "ser-language.json"), manifestJson);
-fs.writeFileSync(path.join(repositoryDirectory, "SER Visual Editor.html"), standaloneHtml);
+function writeOutput(filename, content) {
+  const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8");
+  // Repeated DLL/tooling checks produce the same files. Leave those files alone
+  // so editor watchers and Windows file scanners do not contend with another write.
+  if (fs.existsSync(filename) && fs.readFileSync(filename).equals(bytes)) return;
+  fs.writeFileSync(filename, bytes);
+}
 
-fs.writeFileSync(path.join(extensionOutputDirectory, "extension.js"), extensionSource);
-fs.writeFileSync(path.join(extensionOutputDirectory, "ser-editor-logic.js"), extensionEditorLogic);
-fs.writeFileSync(path.join(extensionOutputDirectory, "ser-language-core.js"), core);
-fs.writeFileSync(path.join(extensionOutputDirectory, "ser_method_info.js"), manifestModuleSource(manifest));
-fs.writeFileSync(path.join(extensionOutputDirectory, "visual-editor.html"), extensionHtml);
-fs.writeFileSync(path.join(extensionOutputDirectory, "ser-language.json"), manifestJson);
-fs.writeFileSync(paths.websiteManifest, manifestJson);
-fs.copyFileSync(paths.license, path.join(extensionDirectory, "LICENSE"));
-fs.copyFileSync(
-  paths.thirdPartyLicenses,
-  path.join(extensionDirectory, "THIRD_PARTY_LICENSES.txt")
-);
+writeOutput(path.join(editorDistributionDirectory, "index.html"), standaloneHtml);
+writeOutput(path.join(editorDistributionDirectory, "ser-language.json"), manifestJson);
+writeOutput(path.join(repositoryDirectory, "SER Visual Editor.html"), standaloneHtml);
 
-fs.cpSync(paths.blocklyMedia, path.join(editorDistributionDirectory, "media"), {
-  recursive: true,
-  force: true
-});
+writeOutput(path.join(extensionOutputDirectory, "extension.js"), extensionSource);
+writeOutput(path.join(extensionOutputDirectory, "ser-editor-logic.js"), extensionEditorLogic);
+writeOutput(path.join(extensionOutputDirectory, "ser-language-core.js"), core);
+writeOutput(path.join(extensionOutputDirectory, "ser_method_info.js"), manifestModuleSource(manifest));
+writeOutput(path.join(extensionOutputDirectory, "visual-editor.html"), extensionHtml);
+// The extension reads ser_method_info.js; the JSON copy is only for tests and
+// would add almost 1 MB to the VSIX.
+fs.rmSync(path.join(extensionOutputDirectory, "ser-language.json"), { force: true });
+writeOutput(paths.websiteManifest, manifestJson);
+writeOutput(path.join(extensionDirectory, "LICENSE"), fs.readFileSync(paths.license));
+writeOutput(path.join(extensionDirectory, "THIRD_PARTY_LICENSES.txt"), fs.readFileSync(paths.thirdPartyLicenses));
+
+fs.rmSync(path.join(editorDistributionDirectory, "media"), { recursive: true, force: true });
 fs.cpSync(paths.blocklyMedia, path.join(extensionOutputDirectory, "media"), {
   recursive: true,
   force: true

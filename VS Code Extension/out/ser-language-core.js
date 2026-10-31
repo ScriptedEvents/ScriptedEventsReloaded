@@ -184,10 +184,42 @@
       });
   }
 
+  // Inside quoted SER text, a backtick makes the next character plain text.
+  const SER_TEXT_ESCAPE = "`";
+
+  function escapeSerTextCharacters(text) {
+    return text.replace(/[`"{}]/g, character => SER_TEXT_ESCAPE + character);
+  }
+
+  function matchingBrace(text, start) {
+    let depth = 0;
+    for (let index = start; index < text.length; index++) {
+      if (text[index] === "{") depth++;
+      else if (text[index] === "}" && --depth === 0) return index;
+    }
+    return -1;
+  }
+
+  // Turns text typed by a person into the inside of a quoted SER text value, so
+  // players see exactly what was typed. Quotes, braces and backticks get a
+  // backtick escape. A complete {...} group also gets a leading "~", because
+  // SER would otherwise run it as an expression when the text is shown.
+  // Line breaks become SER's <br> tag, since a script line cannot contain one.
   function escapeSerText(value) {
-    return String(value ?? "")
-      .replace(/~/g, "~~")
-      .replace(/"/g, "~\"");
+    const text = String(value ?? "").replace(/\r\n?|\n/g, "<br>");
+    let result = "";
+    for (let index = 0; index < text.length; index++) {
+      if (text[index] === "{") {
+        const end = matchingBrace(text, index);
+        if (end > index) {
+          result += "~" + escapeSerTextCharacters(text.slice(index, end + 1));
+          index = end;
+          continue;
+        }
+      }
+      result += escapeSerTextCharacters(text[index]);
+    }
+    return result;
   }
 
   function withoutQuotedText(line) {
@@ -197,12 +229,12 @@
     for (const character of String(line || "")) {
       if (escaped) {
         escaped = false;
-        if (!quoted) result += character;
+        result += " ";
         continue;
       }
-      if (character === "~") {
+      if (quoted && character === SER_TEXT_ESCAPE) {
         escaped = true;
-        if (!quoted) result += " ";
+        result += " ";
         continue;
       }
       if (character === "\"") {
@@ -215,17 +247,66 @@
     return result;
   }
 
-  function validateGeneratedCode(code) {
+  // Index where a trailing comment starts, ignoring "#" inside quoted text,
+  // or -1 when the line has no comment.
+  function commentStart(line) {
+    const match = /(^|\s)#/.exec(withoutQuotedText(line));
+    return match ? match.index + match[1].length : -1;
+  }
+
+  const FALLBACK_FLAGS_WITH_REQUIRED_NAME = Object.freeze([
+    "CustomCommand",
+    "OnCustomTrigger",
+    "OnCRole",
+    "OnEvent",
+    "OnPMER",
+    "OnUCR"
+  ]);
+
+  const EVENT_FLAG_LISTS = Object.freeze({
+    OnEvent: "events",
+    OnPMER: "pmerEvents",
+    OnUCR: "ucrEvents"
+  });
+
+  // Wording differs by where the problem is shown: Blocks users never see the
+  // generated text as something they typed, text-editor users do.
+  const MESSAGES = Object.freeze({
+    blocks: {
+      missingValue: () => "A required block input is still empty.",
+      missingFlagArgument: () => "This entry point needs a name or event.",
+      unclosed: keyword => `The '${keyword}' block is missing its end.`
+    },
+    text: {
+      missingValue: () => "Replace ... with a real value.",
+      missingFlagArgument: (flag, example, argumentName) => example
+        ? `Add the ${argumentName || "name"} after ${flag}, for example: ${example}`
+        : `Add the ${argumentName || "name"} after ${flag}.`,
+      unclosed: keyword => `Add an end line to close this ${keyword}.`
+    }
+  });
+
+  function validateGeneratedCode(code, options = {}) {
     const source = String(code || "");
     const diagnostics = [];
     const lines = source.split(/\r?\n/);
+    const host = options.host === "text" ? "text" : "blocks";
+    const messages = MESSAGES[host];
+    const manifest = options.manifest || null;
+    const flagsWithRequiredName = manifest?.flags
+      ? Object.entries(manifest.flags)
+        .filter(([, flag]) => flag?.inlineArgument?.required)
+        .map(([name]) => name)
+      : FALLBACK_FLAGS_WITH_REQUIRED_NAME;
 
-    if (!source.trim() || source.trimStart().startsWith("# Drag blocks")) {
-      diagnostics.push({
-        severity: "info",
-        code: "empty-workspace",
-        message: "Add a starter block to generate a script."
-      });
+    if (!source.trim()) {
+      if (host === "blocks") {
+        diagnostics.push({
+          severity: "info",
+          code: "empty-workspace",
+          message: "Add a starter block to generate a script."
+        });
+      }
       return diagnostics;
     }
 
@@ -238,23 +319,71 @@
           severity: "error",
           code: "missing-value",
           line: lineNumber,
-          message: "A required block input is still empty."
+          message: messages.missingValue()
         });
       }
-      if (/^\s*!--\s+(CustomCommand|OnCustomTrigger|OnCRole|OnPMER|OnUCR)\s*$/.test(line)) {
+
+      if (/^\s*!--[^\s]/.test(codeOnly)) {
         diagnostics.push({
           severity: "error",
-          code: "missing-flag-argument",
+          code: "flag-needs-space",
           line: lineNumber,
-          message: "This entry point needs a name or event."
+          message: "Put a space after !--, like this: !-- OnEvent RoundStarted"
+        });
+      } else if (/^\s*--[A-Za-z]/.test(codeOnly)) {
+        diagnostics.push({
+          severity: "error",
+          code: "flag-needs-space",
+          line: lineNumber,
+          message: "Put a space after --, like this: -- cooldown 5s"
         });
       }
-      if (/^\s*run\s+\S+\s+with(?:\s|$)/.test(line)) {
+
+      const flagLine = codeOnly.match(/^\s*!--\s+(\S+)(?:\s+(\S+))?/);
+      if (flagLine) {
+        const [, flagName, flagValue] = flagLine;
+        const flag = manifest?.flags?.[flagName];
+        if (!flagValue && flagsWithRequiredName.includes(flagName)) {
+          diagnostics.push({
+            severity: "error",
+            code: "missing-flag-argument",
+            line: lineNumber,
+            message: messages.missingFlagArgument(
+              flagName,
+              flag?.inlineArgument?.example,
+              flag?.inlineArgument?.name
+                ?.replace(/([a-z])([A-Z])/g, "$1 $2")
+                .toLowerCase()
+            )
+          });
+        }
+        if (manifest?.flags && !hasOwn(manifest.flags, flagName)) {
+          diagnostics.push({
+            severity: "warning",
+            code: "unknown-flag",
+            line: lineNumber,
+            message: `SER has no flag called ${flagName}. Check the spelling and capital letters.`
+          });
+        }
+        const eventList = EVENT_FLAG_LISTS[flagName];
+        if (flagValue && eventList && Array.isArray(manifest?.[eventList]) &&
+            manifest[eventList].length > 0 && !manifest[eventList].includes(flagValue)) {
+          diagnostics.push({
+            severity: "warning",
+            code: "unknown-event",
+            line: lineNumber,
+            message: `SER has no event called ${flagValue}. Check the spelling and capital letters, ` +
+              "or run serhelp events on the server to see every event."
+          });
+        }
+      }
+
+      if (/^\s*run\s+\S+\s+with(?:\s|$)/.test(codeOnly)) {
         diagnostics.push({
           severity: "error",
           code: "invalid-function-call",
           line: lineNumber,
-          message: "Function calls take arguments directly; remove the 'with' keyword."
+          message: "Remove 'with'. Put the function's values straight after its name, like: run $Add 1 2"
         });
       }
     });
@@ -273,7 +402,7 @@
             severity: "warning",
             code: "forever-without-wait",
             line: statement.line,
-            message: "A forever loop should contain wait or wait_until."
+            message: "Add a wait or wait_until inside this forever loop. Without one, it can freeze the server."
           });
         }
       }
@@ -284,7 +413,7 @@
         severity: "error",
         code: "unclosed-statement",
         line: statement.line,
-        message: `The '${statement.keyword}' block is missing its end.`
+        message: messages.unclosed(statement.keyword)
       });
     }
 
@@ -307,6 +436,7 @@
     searchCatalog,
     escapeSerText,
     withoutQuotedText,
+    commentStart,
     validateGeneratedCode
   });
 });

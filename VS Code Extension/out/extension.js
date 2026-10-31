@@ -5,6 +5,7 @@ const SERLanguageCore = require('./ser-language-core.js');
 const {
     findQuotedStringAtPosition,
     getMethodCallContext: resolveMethodCallContext,
+    isInPlainText,
     tokenizeSerExpression
 } = require('./ser-editor-logic.js');
 
@@ -43,6 +44,9 @@ function escapeMarkdown(text) {
         .replace(/\]/g, '\\]')
         .replace(/`/g, '\\`')
         .replace(/#/g, '\\#')
+        // Hovers allow HTML, so a literal tag such as <color=red> must be escaped to stay visible.
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
         .replace(/\r\n/g, '\n')
         .replace(/^\u003e/gm, '\\\u003e');
         //.replace(/\n/g, '<br>');
@@ -168,6 +172,66 @@ function findDocumentFlagName(document, fromLine = document.lineCount - 1) {
     return null;
 }
 
+const EVENT_SOURCES = Object.freeze({
+    OnEvent: { list: 'events', details: 'eventDetails', label: 'SER event' },
+    OnPMER: { list: 'pmerEvents', details: 'pmerEventDetails', label: 'ProjectMER event' },
+    OnUCR: { list: 'ucrEvents', details: 'ucrEventDetails', label: 'UCR event' }
+});
+
+// The event of the !-- section that the line belongs to, or null when that
+// section is not an event section.
+function findSectionEvent(document, fromLine) {
+    for (let line = fromLine; line >= 0; line--) {
+        const text = document.lineAt(line).text;
+        if (!/^\s*!--\s/.test(text)) continue;
+        const match = text.match(/^\s*!--\s+(OnEvent|OnPMER|OnUCR)\s+([A-Za-z0-9_]+)/);
+        if (!match) return null;
+        const source = EVENT_SOURCES[match[1]];
+        const details = SER_TRUTH_TABLE[source.details]?.[match[2]];
+        return details ? { flag: match[1], name: match[2], details, source } : null;
+    }
+    return null;
+}
+
+function eventVariablesAt(document, line) {
+    const event = findSectionEvent(document, line);
+    if (!event) return [];
+    return (event.details.variables || []).map(variable => ({
+        name: variable.name.slice(1),
+        prefix: variable.name[0],
+        fullName: variable.name,
+        type: variable.type,
+        category: `${event.name} event`,
+        description: variable.description,
+        source: 'event'
+    }));
+}
+
+function eventDocumentation(eventName, details, sourceLabel) {
+    let documentation = `**${escapeMarkdown(eventName)}** · ${escapeMarkdown(sourceLabel)}\n\n`;
+    if (details.description) documentation += `${escapeMarkdown(details.description)}\n\n`;
+    if (details.eventDataType) {
+        documentation += `**Event data:** \`${escapeInlineCode(details.eventDataType)}\`\n\n`;
+        if (details.eventDataDescription) {
+            documentation += `${escapeMarkdown(details.eventDataDescription)}\n\n`;
+        }
+    }
+    documentation += `**Cancellable:** ${details.isCancellable ? 'yes' : 'no'}\n\n`;
+    if (details.variables?.length > 0) {
+        documentation += '**Event variables:**\n\n';
+        for (const variable of details.variables) {
+            documentation += `- \`${escapeInlineCode(variable.name)}\` (\`${escapeInlineCode(variable.type)}\`)`;
+            if (variable.description) documentation += ` - ${escapeMarkdown(variable.description)}`;
+            documentation += '\n';
+        }
+    }
+    return documentation;
+}
+
+function renderEventHover(event, range) {
+    return createMarkdownHover(eventDocumentation(event.name, event.details, event.source.label), range);
+}
+
 function renderKeywordHover(keyword, range) {
     let md = `\`\`\`ser\n${escapeCodeBlock(keyword.syntax)}\n\`\`\`\n\n`;
     md += `${escapeMarkdown(keyword.description)}\n\n`;
@@ -221,6 +285,9 @@ function renderVariableHover(variableName, variable, range) {
     const prefix = variableName[0];
     const type = variable?.type || VARIABLE_TYPE_NAMES[prefix] || 'SER variable';
     let md = `\`\`\`ser\n${escapeCodeBlock(variableName)}\n\`\`\`\n\n`;
+    if (variable?.description) {
+        md += `${escapeMarkdown(variable.description)}\n\n`;
+    }
     md += `**Type:** ${escapeMarkdown(type)}\n\n`;
     if (variable?.category) {
         md += `**Category:** ${escapeMarkdown(variable.category)}\n`;
@@ -336,8 +403,15 @@ function invalidateWorkspaceGlobals() {
     workspaceGlobalsDirty = true;
 }
 
-function collectVariables(document, prefix, indexedGlobals = []) {
+function collectVariables(document, prefix, indexedGlobals = [], position = null) {
     const variables = new Map();
+
+    // Variables the current event provides come first.
+    if (position) {
+        for (const variable of eventVariablesAt(document, position.line)) {
+            if (variable.prefix === prefix) variables.set(variable.fullName, variable);
+        }
+    }
 
     for (const variable of SER_TRUTH_TABLE.variables || []) {
         if (variable.prefix === prefix) {
@@ -353,9 +427,12 @@ function collectVariables(document, prefix, indexedGlobals = []) {
 
     const variableRegex = /([@$&*])([a-z_][a-zA-Z0-9_]*)/g;
     const documentText = document.getText();
+    // The word being typed is not a variable yet, so it is not suggested back.
+    const cursorOffset = position && document.offsetAt ? document.offsetAt(position) : -1;
     let match;
     while ((match = variableRegex.exec(documentText)) !== null) {
         if (match[1] !== prefix || variables.has(match[0])) continue;
+        if (cursorOffset >= match.index && cursorOffset <= match.index + match[0].length) continue;
         variables.set(match[0], {
             name: match[2],
             prefix,
@@ -372,18 +449,24 @@ function collectVariables(document, prefix, indexedGlobals = []) {
 async function variableCompletions(document, position, prefix, typedName, includePrefixInInsert = false) {
     const range = completionRange(position, typedName);
     const indexedGlobals = await getWorkspaceGlobals();
-    return collectVariables(document, prefix, indexedGlobals).map(variable => {
+    return collectVariables(document, prefix, indexedGlobals, position).map(variable => {
         const item = new vscode.CompletionItem(variable.fullName, vscode.CompletionItemKind.Variable);
         item.insertText = includePrefixInInsert ? variable.fullName : variable.name;
         item.filterText = variable.name;
         item.range = range;
         item.detail = `${variable.type}${variable.category ? ` · ${variable.category}` : ''}`;
+        const sourceName = {
+            event: 'Event',
+            document: 'Document',
+            workspace: 'Workspace global'
+        }[variable.source] || 'Built-in';
         item.documentation = new vscode.MarkdownString(
-            `**${variable.source === 'document' ? 'Document' : variable.source === 'workspace' ? 'Workspace global' : 'Built-in'} ${escapeMarkdown(variable.type)}**` +
+            `**${sourceName} ${escapeMarkdown(variable.type)}**` +
+            (variable.description ? `\n\n${escapeMarkdown(variable.description)}` : '') +
             (variable.category ? `\n\nCategory: ${escapeMarkdown(variable.category)}` : '') +
             (variable.definedIn ? `\n\nDefined in: \`${escapeInlineCode(variable.definedIn)}\`` : '')
         );
-        const sourceRank = variable.source === 'document' ? '0' : variable.source === 'workspace' ? '1' : '2';
+        const sourceRank = { event: '0', document: '1', workspace: '2' }[variable.source] || '3';
         item.sortText = `${sourceRank}_${variable.name}`;
         return item;
     });
@@ -515,11 +598,12 @@ function functionCompletions(document, position, typedName) {
     });
 }
 
-function flagCompletions(position, typedName) {
+// `lead` is the space SER needs between !-- and the flag name when none was typed.
+function flagCompletions(position, typedName, lead = '') {
     const range = completionRange(position, typedName);
     return Object.entries(SER_TRUTH_TABLE.flags || {}).map(([name, flag]) => {
         const item = new vscode.CompletionItem(name, vscode.CompletionItemKind.Event);
-        item.insertText = flag.inlineArgument ? `${name} ` : name;
+        item.insertText = lead + (flag.inlineArgument ? `${name} ` : name);
         if (name === 'OnEvent' || name === 'OnPMER' || name === 'OnUCR') {
             item.command = {
                 command: 'editor.action.triggerSuggest',
@@ -538,7 +622,7 @@ function flagCompletions(position, typedName) {
     });
 }
 
-function flagArgumentCompletions(document, position, typedName) {
+function flagArgumentCompletions(document, position, typedName, lead = '') {
     const flagName = findDocumentFlagName(document, position.line);
     const flag = flagName ? SER_TRUTH_TABLE.flags?.[flagName] : null;
     if (!flag) return [];
@@ -546,7 +630,7 @@ function flagArgumentCompletions(document, position, typedName) {
     const range = completionRange(position, typedName);
     return (flag.arguments || []).map(argument => {
         const item = new vscode.CompletionItem(argument.name, vscode.CompletionItemKind.Property);
-        item.insertText = argument.name;
+        item.insertText = lead + argument.name;
         item.filterText = argument.name;
         item.range = range;
         item.detail = `${argument.required ? 'required' : 'optional'} flag argument`;
@@ -576,23 +660,7 @@ function eventCompletions(position, typedName, source = 'ser') {
         const sourceName = source === 'pmer' ? 'ProjectMER event' : source === 'ucr' ? 'UCR event' : 'SER event';
         item.detail = details?.group ? `${sourceName} · ${details.group}` : sourceName;
         if (details) {
-            let documentation = details.description ? `${escapeMarkdown(details.description)}\n\n` : '';
-            if (details.eventDataType) {
-                documentation += `**Event data:** \`${escapeInlineCode(details.eventDataType)}\`\n\n`;
-                if (details.eventDataDescription) {
-                    documentation += `${escapeMarkdown(details.eventDataDescription)}\n\n`;
-                }
-            }
-            documentation += `**Cancellable:** ${details.isCancellable ? 'yes' : 'no'}\n\n`;
-            if (details.variables?.length > 0) {
-                documentation += '**Event variables:**\n\n';
-                for (const variable of details.variables) {
-                    documentation += `- \`${escapeInlineCode(variable.name)}\` (\`${escapeInlineCode(variable.type)}\`)`;
-                    if (variable.description) documentation += ` - ${escapeMarkdown(variable.description)}`;
-                    documentation += '\n';
-                }
-            }
-            item.documentation = new vscode.MarkdownString(documentation);
+            item.documentation = new vscode.MarkdownString(eventDocumentation(eventName, details, sourceName));
         }
         return item;
     });
@@ -731,10 +799,17 @@ function optionValueCompletions(position, typedValue, argument) {
     });
 }
 
+function isInComment(lineText, character) {
+    const start = SERLanguageCore.commentStart(lineText);
+    return start >= 0 && character > start;
+}
+
 async function provideCompletions(document, position) {
     const lineText = document.lineAt(position.line).text;
     const linePrefix = lineText.substring(0, position.character);
-    if (/^\s*#/.test(linePrefix)) return [];
+    if (/^\s*#/.test(linePrefix) || isInComment(lineText, position.character)) return [];
+    // SER reads variables and methods in text only inside {...}.
+    if (isInPlainText(lineText, position.character)) return [];
 
     const runArgumentMatch = linePrefix.match(
         /^\s*(?:(?:(?:(?:global|ephm)\s+)?[@$&*][a-z_][a-zA-Z0-9_]*\s*=\s*)|(?:return\s+))?run\s+([@$&*]?[A-Za-z_][A-Za-z0-9_]*)\s+(.*)$/i
@@ -755,10 +830,14 @@ async function provideCompletions(document, position) {
         return functionCompletions(document, position, runMatch[1] || '');
     }
 
-    const variableMatch = linePrefix.match(/([@$&*])([a-z_][a-zA-Z0-9_]*)?$/);
-    if (variableMatch) {
-        return variableCompletions(document, position, variableMatch[1], variableMatch[2] || '');
+    // A lone * is the "every" wildcard and && is "and", so * and & variables are
+    // only suggested once a name has been started.
+    const variableMatch = linePrefix.match(/(^|[^A-Za-z0-9_@$&*])([@$&*])([a-z_][a-zA-Z0-9_]*)?$/);
+    if (variableMatch && (variableMatch[3] || variableMatch[2] === '@' || variableMatch[2] === '$')) {
+        return variableCompletions(document, position, variableMatch[2], variableMatch[3] || '');
     }
+    // Nothing to offer right after a lone * or &, so Enter can't replace it.
+    if (variableMatch) return [];
 
     const methodContext = getMethodCallContext(lineText, position.character);
     if (methodContext?.activeArgument >= 0) {
@@ -782,14 +861,20 @@ async function provideCompletions(document, position) {
         return eventCompletions(position, eventMatch[2], source);
     }
 
-    const flagMatch = linePrefix.match(/^\s*!--\s*([A-Za-z0-9]*)$/);
+    // SER needs a space after !-- and --, so add one when it wasn't typed.
+    const flagMatch = linePrefix.match(/^\s*!--(\s*)([A-Za-z0-9]*)$/);
     if (flagMatch) {
-        return flagCompletions(position, flagMatch[1] || '');
+        return flagCompletions(position, flagMatch[2] || '', flagMatch[1] ? '' : ' ');
     }
 
-    const flagArgumentMatch = linePrefix.match(/^\s*--\s*([A-Za-z0-9]*)$/);
+    const flagArgumentMatch = linePrefix.match(/^\s*--(\s*)([A-Za-z0-9]*)$/);
     if (flagArgumentMatch) {
-        return flagArgumentCompletions(document, position, flagArgumentMatch[1] || '');
+        return flagArgumentCompletions(
+            document,
+            position,
+            flagArgumentMatch[2] || '',
+            flagArgumentMatch[1] ? '' : ' '
+        );
     }
 
     const returnMatch = linePrefix.match(/^\s*return\s+([A-Za-z][A-Za-z0-9_.]*)?$/);
@@ -822,6 +907,31 @@ function createNonce() {
     return nonce;
 }
 
+// Blocks keeps its work in these slots. The extension stores a copy so the
+// blocks come back after the panel is closed and opened again.
+const BLOCKS_STORAGE_SLOTS = ['autosave', 'previous', 'broken'];
+
+function blocksStorageKey(slot) {
+    return `ser.blocks.${slot}`;
+}
+
+function readBlocksStorage(context) {
+    const stored = {};
+    for (const slot of BLOCKS_STORAGE_SLOTS) {
+        const value = context.globalState?.get(blocksStorageKey(slot));
+        if (typeof value === 'string') stored[slot] = value;
+    }
+    return stored;
+}
+
+// JSON placed inside a <script> must not be able to close the tag.
+function scriptSafeJson(value) {
+    return JSON.stringify(value)
+        .replace(/</g, '\\u003c')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
+}
+
 function visualEditorHtml(context, webview) {
     const editorPath = vscode.Uri.joinPath(context.extensionUri, 'out', 'visual-editor.html');
     const mediaPath = vscode.Uri.joinPath(context.extensionUri, 'out', 'media');
@@ -833,34 +943,127 @@ function visualEditorHtml(context, webview) {
         `font-src ${webview.cspSource}`,
         `script-src 'nonce-${nonce}'`
     ].join('; ');
+    const mediaUri = webview.asWebviewUri(mediaPath).toString();
+    const storageScript = `<script nonce="${nonce}">` +
+        `var SER_HOST_STORAGE = ${scriptSafeJson(readBlocksStorage(context))};</script>`;
 
+    // Function replacements keep "$&" and similar text in the page unchanged.
     return fs.readFileSync(editorPath.fsPath, 'utf8')
         .replace(
             '<head>',
-            `<head><meta http-equiv="Content-Security-Policy" content="${csp}">`
+            () => `<head><meta http-equiv="Content-Security-Policy" content="${csp}">${storageScript}`
         )
-        .replaceAll('__SER_WEBVIEW_NONCE__', nonce)
-        .replaceAll('__SER_WEBVIEW_MEDIA__', webview.asWebviewUri(mediaPath).toString());
+        .replaceAll('__SER_WEBVIEW_NONCE__', () => nonce)
+        .replaceAll('__SER_WEBVIEW_MEDIA__', () => mediaUri);
 }
 
+function lastScriptFolder() {
+    const active = vscode.window.activeTextEditor?.document;
+    if (active?.languageId === 'ser' && active.uri?.scheme === 'file') {
+        return vscode.Uri.joinPath(active.uri, '..');
+    }
+    return vscode.workspace.workspaceFolders?.[0]?.uri
+        || (vscode.Uri.file ? vscode.Uri.file(require('node:os').homedir()) : undefined);
+}
+
+// Returns true when the file was written.
 async function saveVisualEditorFile(message) {
-    const extension = message.filename?.endsWith('.json') ? 'json' : 'ser';
+    const filename = String(message?.filename || 'my-first-script.ser').replace(/[\\/]/g, '-');
+    const isProject = filename.endsWith('.json');
+    const folder = lastScriptFolder();
     const destination = await vscode.window.showSaveDialog({
-        defaultUri: vscode.workspace.workspaceFolders?.[0]
-            ? vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, message.filename)
-            : undefined,
-        filters: extension === 'json'
-            ? { 'SER block projects': ['json'] }
-            : { 'SER scripts': ['ser'] },
-        saveLabel: extension === 'json' ? 'Save block project' : 'Save SER script'
+        defaultUri: folder ? vscode.Uri.joinPath(folder, filename) : undefined,
+        filters: isProject
+            ? { 'SER Blocks projects': ['json'] }
+            : { 'SER scripts': ['ser', 'txt'] },
+        saveLabel: isProject ? 'Save blocks project' : 'Save SER script'
     });
-    if (!destination) return;
-    await vscode.workspace.fs.writeFile(destination, Buffer.from(String(message.text || ''), 'utf8'));
-    await vscode.window.showTextDocument(destination, { preview: false });
+    if (!destination) return false;
+    try {
+        await vscode.workspace.fs.writeFile(destination, Buffer.from(String(message.text || ''), 'utf8'));
+    } catch (error) {
+        vscode.window.showErrorMessage(`Could not save ${filename}: ${error?.message || error}`);
+        return false;
+    }
+    if (!isProject) {
+        // Open the script next to Blocks instead of covering it.
+        await vscode.window.showTextDocument(destination, {
+            preview: false,
+            viewColumn: vscode.ViewColumn.One
+        });
+    }
+    return true;
+}
+
+// alert, confirm and prompt don't work inside a webview, so Blocks asks here.
+async function showVisualEditorDialog(message) {
+    const text = String(message?.message || '');
+    if (message?.kind === 'confirm') {
+        const confirmLabel = String(message.confirmLabel || 'OK');
+        const choice = await vscode.window.showWarningMessage(text, { modal: true }, confirmLabel);
+        return choice === confirmLabel;
+    }
+    if (message?.kind === 'prompt') {
+        const value = await vscode.window.showInputBox({
+            prompt: text,
+            value: String(message.defaultValue ?? '')
+        });
+        return value ?? null;
+    }
+    await vscode.window.showWarningMessage(text, { modal: true });
+    return undefined;
+}
+
+async function handleVisualEditorMessage(context, panel, message) {
+    if (!message || typeof message !== 'object') return;
+    if (message.type === 'storage') {
+        if (BLOCKS_STORAGE_SLOTS.includes(message.slot)) {
+            const value = typeof message.value === 'string' ? message.value : undefined;
+            await context.globalState?.update(blocksStorageKey(message.slot), value);
+        }
+        return;
+    }
+
+    let value;
+    if (message.type === 'saveFile') {
+        value = { saved: await saveVisualEditorFile(message) };
+    } else if (message.type === 'dialog') {
+        value = await showVisualEditorDialog(message);
+    } else {
+        return;
+    }
+    if (message.id !== undefined) {
+        panel.webview.postMessage({ type: 'hostReply', id: message.id, value });
+    }
+}
+
+let blocksPanel = null;
+
+function setUpVisualEditorPanel(context, panel) {
+    blocksPanel = panel;
+    panel.webview.options = {
+        enableScripts: true,
+        localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'out')]
+    };
+    panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'images', 'icon.png');
+    panel.webview.html = visualEditorHtml(context, panel.webview);
+    panel.webview.onDidReceiveMessage(
+        message => handleVisualEditorMessage(context, panel, message),
+        undefined,
+        context.subscriptions
+    );
+    panel.onDidDispose?.(() => {
+        if (blocksPanel === panel) blocksPanel = null;
+    }, undefined, context.subscriptions);
 }
 
 function registerVisualEditor(context) {
-    return vscode.commands.registerCommand('ser.openVisualEditor', () => {
+    const subscriptions = [vscode.commands.registerCommand('ser.openVisualEditor', () => {
+        // One Blocks panel: a second one would share and overwrite the same saved blocks.
+        if (blocksPanel) {
+            blocksPanel.reveal?.();
+            return;
+        }
         const panel = vscode.window.createWebviewPanel(
             'serVisualEditor',
             'SER Blocks',
@@ -871,17 +1074,26 @@ function registerVisualEditor(context) {
                 localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'out')]
             }
         );
-        panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'images', 'icon.png');
-        panel.webview.html = visualEditorHtml(context, panel.webview);
-        panel.webview.onDidReceiveMessage(async message => {
-            if (message?.type === 'saveFile') await saveVisualEditorFile(message);
-        }, undefined, context.subscriptions);
-    });
+        setUpVisualEditorPanel(context, panel);
+    })];
+
+    // Brings the Blocks panel back after VS Code restarts.
+    if (vscode.window.registerWebviewPanelSerializer) {
+        subscriptions.push(vscode.window.registerWebviewPanelSerializer('serVisualEditor', {
+            async deserializeWebviewPanel(panel) {
+                setUpVisualEditorPanel(context, panel);
+            }
+        }));
+    }
+    return subscriptions;
 }
 
 function updateSharedDiagnostics(document, collection) {
     if (document.languageId !== 'ser') return;
-    const diagnostics = SERLanguageCore.validateGeneratedCode(document.getText()).map(item => {
+    const diagnostics = SERLanguageCore.validateGeneratedCode(document.getText(), {
+        host: 'text',
+        manifest: SER_TRUTH_TABLE
+    }).map(item => {
         const lineIndex = Math.max(0, Math.min((item.line || 1) - 1, document.lineCount - 1));
         const line = document.lineAt(lineIndex);
         const severity = item.severity === 'error'
@@ -899,11 +1111,28 @@ function updateSharedDiagnostics(document, collection) {
 
 function registerSharedDiagnostics(context) {
     const collection = vscode.languages.createDiagnosticCollection('ser');
+    // Checking waits for a short pause in typing instead of running on every key.
+    const pending = new Map();
+    const scheduleUpdate = document => {
+        if (document.languageId !== 'ser') return;
+        const key = document.uri.toString();
+        clearTimeout(pending.get(key));
+        pending.set(key, setTimeout(() => {
+            pending.delete(key);
+            updateSharedDiagnostics(document, collection);
+        }, 250));
+    };
     const subscriptions = [
         collection,
         vscode.workspace.onDidOpenTextDocument(document => updateSharedDiagnostics(document, collection)),
-        vscode.workspace.onDidChangeTextDocument(event => updateSharedDiagnostics(event.document, collection)),
-        vscode.workspace.onDidCloseTextDocument(document => collection.delete(document.uri))
+        vscode.workspace.onDidChangeTextDocument(event => scheduleUpdate(event.document)),
+        vscode.workspace.onDidCloseTextDocument(document => {
+            const key = document.uri.toString();
+            clearTimeout(pending.get(key));
+            pending.delete(key);
+            collection.delete(document.uri);
+        }),
+        { dispose: () => pending.forEach(timer => clearTimeout(timer)) }
     ];
     for (const document of vscode.workspace.textDocuments) {
         updateSharedDiagnostics(document, collection);
@@ -912,12 +1141,14 @@ function registerSharedDiagnostics(context) {
 }
 
 function activate(context) {
-    const visualEditorCommand = registerVisualEditor(context);
+    const visualEditorSubscriptions = registerVisualEditor(context);
     registerSharedDiagnostics(context);
     const hoverProvider = vscode.languages.registerHoverProvider('ser', {
         provideHover(document, position, token) {
             const lineText = document.lineAt(position.line).text;
             const charIdx = position.character;
+            const commentAt = SERLanguageCore.commentStart(lineText);
+            if (commentAt >= 0 && charIdx >= commentAt) return null;
             const quotedString = findQuotedStringAtPosition(lineText, charIdx);
             const wordRegex = /([@$&*][A-Za-z0-9_.]+)|([A-Za-z0-9_.]+)/g;
             let range = quotedString
@@ -998,6 +1229,10 @@ function activate(context) {
                 if (position.character >= flagNameStart && position.character <= flagNameEnd) {
                     return renderFlagHover(flagName, flag, range);
                 }
+                const event = EVENT_SOURCES[flagName] ? findSectionEvent(document, position.line) : null;
+                if (event && position.character > flagNameEnd) {
+                    return renderEventHover(event, range);
+                }
                 if (flag.inlineArgument && position.character > flagNameEnd) {
                     return renderFlagArgumentHover(flagName, flag.inlineArgument, range, true);
                 }
@@ -1015,6 +1250,13 @@ function activate(context) {
 
             if (hasOwn(SER_TRUTH_TABLE.keywords, hoveredWord)) {
                 return renderKeywordHover(SER_TRUTH_TABLE.keywords[hoveredWord], range);
+            }
+
+            // Variables the event provides, such as @evPlayer, explain themselves.
+            if (/^[@$&*][a-z_][a-zA-Z0-9_]*$/.test(hoveredWord)) {
+                const eventVariable = eventVariablesAt(document, position.line)
+                    .find(variable => variable.fullName === hoveredWord);
+                if (eventVariable) return renderVariableHover(hoveredWord, eventVariable, range);
             }
 
             const runInvocation = lineText.match(
@@ -1174,7 +1416,8 @@ function activate(context) {
     const completionProvider = vscode.languages.registerCompletionItemProvider(
         'ser',
         { provideCompletionItems: provideCompletions },
-        ' ', '!', '-', '@', '$', '&', '*'
+        // Not * or &: a lone * means "every", and Enter would swap it for a variable.
+        ' ', '!', '-', '@', '$'
     );
 
     const signatureProvider = vscode.languages.registerSignatureHelpProvider(
@@ -1200,7 +1443,7 @@ function activate(context) {
     }
 
     context.subscriptions.push(
-        visualEditorCommand,
+        ...visualEditorSubscriptions,
         hoverProvider,
         completionProvider,
         signatureProvider,

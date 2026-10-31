@@ -10,7 +10,7 @@
     {
       "open": "{",
       "close": "}",
-      "notIn": ["string", "comment"]
+      "notIn": ["comment"]
     },
     {
       "open": "(",

@@ -90,6 +90,21 @@ assert.equal(
   "The extension's shared language core is stale."
 );
 
+// The notices and the editor must name the Blockly version that is actually embedded.
+const blocklyVersion = JSON.parse(
+  fs.readFileSync(path.join(toolingDirectory, "node_modules", "blockly", "package.json"), "utf8")
+).version;
+assert.ok(
+  fs.readFileSync(path.join(toolingDirectory, "visual-editor", "src", "index.html"), "utf8")
+    .includes(`Blockly ${blocklyVersion} under Apache-2.0`),
+  `visual-editor/src/index.html must name the bundled Blockly ${blocklyVersion}.`
+);
+assert.equal(
+  fs.readFileSync(path.join(extensionDirectory, "LICENSE"), "utf8"),
+  fs.readFileSync(path.join(repositoryDirectory, "LICENSE"), "utf8"),
+  "The extension's LICENSE is stale. Run the tooling build."
+);
+
 const thirdPartyLicenses = fs.readFileSync(files.thirdPartyLicenses, "utf8");
 assert.equal(
   fs.readFileSync(files.extensionThirdPartyLicenses, "utf8"),
@@ -97,8 +112,9 @@ assert.equal(
   "The extension's third-party notices are stale. Run the tooling build."
 );
 for (const requiredNotice of [
-  "Blockly 13.2.0",
+  `Blockly ${blocklyVersion}`,
   "Apache License",
+  "Northwood.LabAPI 1.1.7",
   "AudioPlayerApi 1.1.3",
   "EXILED 9.15.2",
   "NCalc 1.3.8",
@@ -151,6 +167,22 @@ const packageJson = JSON.parse(
 );
 assert.equal(packageJson.main, "./out/extension.js");
 assert.ok(
+  standaloneHtml.includes('"sprites.svg": "data:image/svg+xml;base64,'),
+  "The standalone editor must embed Blockly's icons so it works as a single file."
+);
+assert.ok(
+  extensionHtml.includes("const INLINE_MEDIA = null;"),
+  "The VS Code editor must load Blockly's icons from its media folder."
+);
+assert.ok(
+  packageJson.files.includes("CHANGELOG.md") &&
+    fs.existsSync(path.join(extensionDirectory, "CHANGELOG.md")),
+  "The extension must ship CHANGELOG.md."
+);
+assert.ok(
+  !fs.existsSync(path.join(extensionDirectory, "out", "ser-language.json")),
+  "out/ser-language.json is not used by the extension and must not ship in the VSIX."
+);assert.ok(
   packageJson.contributes?.commands?.some(command => command.command === "ser.openVisualEditor"),
   "The visual-editor command is not registered."
 );

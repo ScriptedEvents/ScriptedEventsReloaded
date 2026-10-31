@@ -13,14 +13,15 @@ Broadcast @all 5s "Hello, facility!"
 
 ## Find a method instead of memorizing one
 
-Search by name or by what you want to change:
+Search by a word from the name or by what you want to change:
 
 ```text
-serhelp find player health
+serhelp find heal
 ```
 
-This shows up to ten matches, including methods, events and properties. Follow
-the help command beside a result to learn how to use it.
+This shows up to ten matches, such as methods, events and properties. One or
+two words work best. Run the `serhelp` command shown beside a result to learn
+how to use it.
 
 The running server carries its own reference. Start with the shorter beginner
 list:
@@ -99,7 +100,9 @@ Broadcast @all 6s "New life, new orange uniform, free medkit."
 ```
 
 Run it with `serrun classd` on a test round. Four lines are enough to replace a
-small one-purpose plugin.
+small one-purpose plugin. On a small test server the round may end at once,
+because every player is now on the same side. Run `roundlock` in Remote Admin
+first to keep the round going, and run it again afterwards to turn it off.
 
 > Methods can have large gameplay effects. Test role changes, damage, round
 > controls, and map changes away from a public round first.

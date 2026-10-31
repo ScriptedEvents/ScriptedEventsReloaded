@@ -14,7 +14,7 @@
           "name": "property",
           "argumentKind": "OptionsArgument",
           "mustBeProvided": true,
-          "type": "One of the following options:\n > isLocked\n > isOpen\n > isArmed\n > hasStarted\n > isDetonated\n > timeToDenotation\n > duration (same as timeToDenotation)",
+          "type": "One of the following options:\n > isLocked\n > isOpen\n > isArmed\n > hasStarted\n > isDetonated\n > timeToDetonation (Time left until the warhead explodes)\n > timeToDenotation (Old spelling of timeToDetonation, kept so existing scripts still work)\n > duration (Same as timeToDetonation)",
           "description": null,
           "defaultValue": null,
           "consumesRemainingValues": false,
@@ -45,12 +45,16 @@
               "description": ""
             },
             {
+              "value": "timeToDetonation",
+              "description": "Time left until the warhead explodes"
+            },
+            {
               "value": "timeToDenotation",
-              "description": ""
+              "description": "Old spelling of timeToDetonation, kept so existing scripts still work"
             },
             {
               "value": "duration",
-              "description": "same as timeToDenotation"
+              "description": "Same as timeToDetonation"
             }
           ]
         }
@@ -377,7 +381,7 @@
           "name": "options",
           "argumentKind": "OptionsArgument",
           "mustBeProvided": true,
-          "type": "One of the following options:\n > second\n > minute\n > hour\n > month\n > year\n > dayOfWeek\n > dayOfWeekNumber (Instead of returning e.g. 'Monday', will return 1)\n > dayOfMonth\n > dayOfYear\n > unixTimeUtc (Useful for making discord timestamps )\n > unixTimeLocal",
+          "type": "One of the following options:\n > second\n > minute\n > hour\n > month\n > year\n > dayOfWeek\n > dayOfWeekNumber (Instead of returning e.g. 'Monday', will return 1)\n > dayOfMonth\n > dayOfYear\n > unixTimeUtc (Seconds since 1 January 1970 (UTC). Use this for Discord timestamps.)\n > unixTimeLocal (Like unixTimeUtc, but moved by the server's time zone offset, so it matches the server's wall clock. Do not use it for Discord timestamps.)",
           "description": null,
           "defaultValue": null,
           "consumesRemainingValues": false,
@@ -425,11 +429,11 @@
             },
             {
               "value": "unixTimeUtc",
-              "description": "Useful for making discord timestamps "
+              "description": "Seconds since 1 January 1970 (UTC). Use this for Discord timestamps."
             },
             {
               "value": "unixTimeLocal",
-              "description": ""
+              "description": "Like unixTimeUtc, but moved by the server's time zone offset, so it matches the server's wall clock. Do not use it for Discord timestamps."
             }
           ]
         }
@@ -481,7 +485,9 @@
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "The duration is too long. The longest possible duration is about 10 million days."
+      ]
     },
     "Text.Contains": {
       "syntax": "Text.Contains \"text\" \"text_to_check_for\"",
@@ -577,8 +583,8 @@
           "name": "length",
           "argumentKind": "IntArgument",
           "mustBeProvided": true,
-          "type": "Any whole number",
-          "description": null,
+          "type": "A whole number between 0 and 10000 (inclusive)",
+          "description": "The length the text should have after padding. Longer text is left as it is.",
           "defaultValue": null,
           "consumesRemainingValues": false,
           "syntax": "length",
@@ -610,7 +616,7 @@
     },
     "Text.Replace": {
       "syntax": "Text.Replace \"value_to_perform_the_replacement_on\" \"text_to_replace\" \"replacement_text\"",
-      "description": "Replaces given values in a given text.",
+      "description": "Replaces every copy of a piece of text with another text. If the text to replace is empty, the original text is returned unchanged.",
       "subgroup": "Text",
       "essential": false,
       "additionalDescription": null,
@@ -751,7 +757,7 @@
     },
     "AddTeslaIgnoreRule": {
       "syntax": "AddTeslaIgnoreRule @players \"remove_id\"? update?",
-      "description": "Sets the players that will be ignored by a tesla.",
+      "description": "Adds a rule that stops teslas from reacting to the given players. Earlier rules stay active.",
       "subgroup": "TeslaRule",
       "essential": false,
       "additionalDescription": null,
@@ -808,7 +814,7 @@
     },
     "RemoveTeslaIgnoreRule": {
       "syntax": "RemoveTeslaIgnoreRule \"id_to_remove\"?",
-      "description": "Resets the list of players ignored by a tesla.",
+      "description": "Removes tesla ignore rules with the given ID, or all rules if no ID is given.",
       "subgroup": "TeslaRule",
       "essential": false,
       "additionalDescription": null,
@@ -2001,7 +2007,7 @@
     },
     "GetWaveTimer": {
       "syntax": "GetWaveTimer wave_type",
-      "description": "Returns the duration of a given spawn wave.",
+      "description": "Returns how long until the given wave spawns.",
       "subgroup": "Respawn",
       "essential": false,
       "additionalDescription": "Will return 0s if the wave is not active or spawning.",
@@ -3007,7 +3013,7 @@
           "argumentKind": "BoolArgument",
           "mustBeProvided": false,
           "type": "bool (true or false) value",
-          "description": null,
+          "description": "true: the mute lasts until the player leaves. false: the mute is saved and stays after reconnects and server restarts.",
           "defaultValue": "True",
           "consumesRemainingValues": false,
           "syntax": "is_temporary?",
@@ -3049,7 +3055,7 @@
           "argumentKind": "BoolArgument",
           "mustBeProvided": false,
           "type": "bool (true or false) value",
-          "description": null,
+          "description": "true: also removes a saved mute, so it does not come back after a reconnect or restart. false: only removes the mute for now.",
           "defaultValue": "True",
           "consumesRemainingValues": false,
           "syntax": "revoke_permanent?",
@@ -3282,7 +3288,7 @@
     },
     "SetGravity": {
       "syntax": "SetGravity @players gravity",
-      "description": "Changes player gravity.",
+      "description": "Changes player gravity. Normal gravity is 19.6.",
       "subgroup": "Player",
       "essential": false,
       "additionalDescription": null,
@@ -3324,7 +3330,7 @@
     },
     "SetGroup": {
       "syntax": "SetGroup @players \"group\"",
-      "description": "Sets or removes group from specified players",
+      "description": "Sets or removes the Remote Admin group of the specified players.",
       "subgroup": "Player",
       "essential": false,
       "additionalDescription": null,
@@ -3351,7 +3357,7 @@
           "argumentKind": "TextArgument",
           "mustBeProvided": true,
           "type": "Any text e.g. \"Hello, World!\"",
-          "description": "Name of the group or set to NONE if you want to remove group from specified players",
+          "description": "The group name from the server's Remote Admin config, or NONE to remove the group.",
           "defaultValue": null,
           "consumesRemainingValues": false,
           "syntax": "\"group\"",
@@ -5678,7 +5684,9 @@
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "The item is no longer in a player's inventory (it was dropped, used or destroyed)."
+      ]
     },
     "AdvGiveItem": {
       "syntax": "AdvGiveItem @player_to_give_item item_type_to_add",
@@ -7135,7 +7143,8 @@
       "errors": [
         "ConnectionError",
         "DataProcessingError",
-        "ProtocolError"
+        "ProtocolError",
+        "Response exceeded the configured maximum size."
       ]
     },
     "HTTP.Post": {
@@ -7313,7 +7322,7 @@
     },
     "AddHume": {
       "syntax": "AddHume @players amount",
-      "description": "Adds hume shield to players. Do not confuse this method with SetHumeShieldMethod",
+      "description": "Adds hume shield to players, up to the player's max hume shield. Do not confuse this method with SetHumeShield. Humans and other roles without a hume shield have a max of 0, so nothing happens for them; use SetHumeShield for them first.",
       "subgroup": "Health",
       "essential": false,
       "additionalDescription": null,
@@ -7811,7 +7820,7 @@
           "argumentKind": "FloatArgument",
           "mustBeProvided": true,
           "type": "Any number",
-          "description": null,
+          "description": "Health restored per second.",
           "defaultValue": null,
           "consumesRemainingValues": false,
           "syntax": "regeneration_rate",
@@ -7823,10 +7832,10 @@
         },
         {
           "name": "regeneration duration",
-          "argumentKind": "FloatArgument",
+          "argumentKind": "DurationArgument",
           "mustBeProvided": true,
-          "type": "Any number",
-          "description": null,
+          "type": "Duration in format #ms, #s, #m, #h (e.g. 5s or 2m)",
+          "description": "How long the regeneration lasts, for example 10s.",
           "defaultValue": null,
           "consumesRemainingValues": false,
           "syntax": "regeneration_duration",
@@ -8077,8 +8086,8 @@
       "errors": []
     },
     "UnlockElevator": {
-      "syntax": "UnlockElevator elevators",
-      "description": "Unlocks elevators.",
+      "syntax": "UnlockElevator elevators lockReason?",
+      "description": "Unlocks elevators. Without a lock reason, removes every lock, including warhead and lockdown locks.",
       "subgroup": "Elevator",
       "essential": false,
       "additionalDescription": null,
@@ -8098,6 +8107,33 @@
           "enumDescription": null,
           "enumDescriptions": null,
           "isEnumFlags": false,
+          "options": null
+        },
+        {
+          "name": "lockReason",
+          "argumentKind": "EnumArgument`1",
+          "mustBeProvided": false,
+          "type": "DoorLockReason enum value - found using 'serhelp DoorLockReason' command. Use '|' character to provide multiple e.g. Val1|Val2|Val3",
+          "description": "Only remove this lock reason, matching the one used in LockElevator.",
+          "defaultValue": "every lock reason",
+          "consumesRemainingValues": false,
+          "syntax": "lockReason?",
+          "enumValues": [
+            "None",
+            "Regular079",
+            "Lockdown079",
+            "Warhead",
+            "AdminCommand",
+            "DecontLockdown",
+            "DecontEvacuate",
+            "SpecialDoorFeature",
+            "NoPower",
+            "Isolation",
+            "Lockdown2176"
+          ],
+          "enumDescription": null,
+          "enumDescriptions": null,
+          "isEnumFlags": true,
           "options": null
         }
       ],
@@ -8791,7 +8827,7 @@
           "argumentKind": "ReferenceArgument`1",
           "mustBeProvided": false,
           "type": "a reference to DEmbed object.",
-          "description": "An list containing up to 10 rich embed objects.",
+          "description": "A list containing up to 10 rich embed objects.",
           "defaultValue": "none",
           "consumesRemainingValues": true,
           "syntax": "*embeds...?",
@@ -9133,7 +9169,7 @@
       "errors": []
     },
     "Embed.CreateField": {
-      "syntax": "Embed.CreateField \"name\" \"value\" inline",
+      "syntax": "Embed.CreateField \"name\" \"value\" inline?",
       "description": "Creates a field object that can be used in discord embeds.",
       "subgroup": "Discord",
       "essential": false,
@@ -9174,12 +9210,12 @@
         {
           "name": "inline",
           "argumentKind": "BoolArgument",
-          "mustBeProvided": true,
+          "mustBeProvided": false,
           "type": "bool (true or false) value",
           "description": "Determines if fields sit side-by-side.",
-          "defaultValue": null,
+          "defaultValue": "each field on its own line",
           "consumesRemainingValues": false,
-          "syntax": "inline",
+          "syntax": "inline?",
           "enumValues": null,
           "enumDescription": null,
           "enumDescriptions": null,
@@ -9190,7 +9226,7 @@
       "errors": []
     },
     "Embed.CreateFooter": {
-      "syntax": "Embed.CreateFooter \"content\" \"icon_url\"",
+      "syntax": "Embed.CreateFooter \"content\" \"icon_url\"?",
       "description": "Creates a footer that can be used in discord embeds.",
       "subgroup": "Discord",
       "essential": false,
@@ -9216,12 +9252,12 @@
         {
           "name": "icon url",
           "argumentKind": "TextArgument",
-          "mustBeProvided": true,
+          "mustBeProvided": false,
           "type": "Any text e.g. \"Hello, World!\"",
           "description": "Small square image next to the footer text.",
-          "defaultValue": null,
+          "defaultValue": "none",
           "consumesRemainingValues": false,
-          "syntax": "\"icon_url\"",
+          "syntax": "\"icon_url\"?",
           "enumValues": null,
           "enumDescription": null,
           "enumDescriptions": null,
@@ -9380,7 +9416,7 @@
     },
     "Dict.Add": {
       "syntax": "Dict.Add *dictionary key value",
-      "description": "Adds a key-value pair to a dictionary.",
+      "description": "Adds a key-value pair to a dictionary. If the key is already there, its value is replaced.",
       "subgroup": "Dictionary",
       "essential": false,
       "additionalDescription": null,
@@ -9702,7 +9738,8 @@
         }
       ],
       "errors": [
-        "The database name is invalid or resolves outside the SER database directory."
+        "The database name is invalid or resolves outside the SER database directory.",
+        "The database file could not be created, for example because the disk is full or the folder is read-only."
       ]
     },
     "DB.Exists": {
@@ -10204,7 +10241,7 @@
     },
     "CRole.CreateSpawnBracket": {
       "syntax": "CRole.CreateSpawnBracket lower_bound upper_bound amount_to_spawn",
-      "description": "Creates a spawn bracket for a the bracket spawn system.",
+      "description": "Creates a spawn bracket for the bracket spawn system.",
       "subgroup": "CustomRole",
       "essential": false,
       "additionalDescription": "Example: If you define a bracket with lower bound 3 and upper bound 5, and amount to spawn 2, then if there are 3 to 5 players that can be converted to a custom role, then 2 of them will be converted. If the players available to convert exceed the range of 3 to 5, then this bracket is ignored.",
@@ -10541,7 +10578,7 @@
       "description": "Tries to get a value from a config.",
       "subgroup": "Config",
       "essential": false,
-      "additionalDescription": "It's advised that you set the 'default value' argument if you don't want an error to occur if no key is found.",
+      "additionalDescription": "Unquoted numbers and true/false come back as numbers and true/false; put a value in quotes to get it as text. It's advised that you set the 'default value' argument if you don't want an error to occur if no key is found.",
       "requiredFramework": null,
       "returns": "unknown value",
       "arguments": [
@@ -10621,7 +10658,9 @@
         }
       ],
       "errors": [
-        "The config name resolves outside the SER custom config directory."
+        "The config name resolves outside the SER custom config directory.",
+        "The config file is not valid YAML.",
+        "The config file could not be read."
       ]
     },
     "Command": {
@@ -10835,7 +10874,7 @@
       "description": "Adds a value to a collection variable",
       "subgroup": "CollectionVariable",
       "essential": false,
-      "additionalDescription": "If value is a CollectionValue, it will nest the collection inside the collection variable. Use JoinCollections for combining collection values.",
+      "additionalDescription": "If value is a CollectionValue, it will nest the collection inside the collection variable. Use Coll.Join for combining collection values.",
       "requiredFramework": null,
       "returns": null,
       "arguments": [
@@ -10939,7 +10978,9 @@
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "There is no value at the provided index."
+      ]
     },
     "Coll.Remove": {
       "syntax": "Coll.Remove collection_variable value_to_remove amount_of_matches_to_remove?",
@@ -11107,7 +11148,7 @@
           "name": "glitch scale",
           "argumentKind": "FloatArgument",
           "mustBeProvided": false,
-          "type": "A number between 0 and 1 (inclusive)",
+          "type": "A number between 0% and 100% (inclusive)",
           "description": "The amount of glitching to apply to the announcement, from 0% to 100%",
           "defaultValue": "0%",
           "consumesRemainingValues": false,
@@ -11144,7 +11185,7 @@
       "errors": []
     },
     "PlayerCassie": {
-      "syntax": "PlayerCassie @players mode \"message\" \"subtitles\"?",
+      "syntax": "PlayerCassie @players mode \"message\" \"subtitles\"? glitch_scale?",
       "description": "Makes a CASSIE announcement to specified players only.",
       "subgroup": "CASSIE",
       "essential": false,
@@ -11215,6 +11256,21 @@
           "defaultValue": "empty",
           "consumesRemainingValues": false,
           "syntax": "\"subtitles\"?",
+          "enumValues": null,
+          "enumDescription": null,
+          "enumDescriptions": null,
+          "isEnumFlags": false,
+          "options": null
+        },
+        {
+          "name": "glitch scale",
+          "argumentKind": "FloatArgument",
+          "mustBeProvided": false,
+          "type": "A number between 0% and 100% (inclusive)",
+          "description": "How much the announcement glitches, from 0% (clean) to 100%.",
+          "defaultValue": "0%",
+          "consumesRemainingValues": false,
+          "syntax": "glitch_scale?",
           "enumValues": null,
           "enumDescription": null,
           "enumDescriptions": null,
@@ -11411,7 +11467,7 @@
     },
     "Countdown": {
       "syntax": "Countdown @players duration \"title\"",
-      "description": "Creates a countdown using broadcasts.",
+      "description": "Creates a countdown using broadcasts. While it runs, it replaces any other broadcast the player sees.",
       "subgroup": "Broadcast",
       "essential": false,
       "additionalDescription": null,
@@ -11584,7 +11640,7 @@
       "description": "Loads an audio file into the audio player.",
       "subgroup": "Audio",
       "essential": false,
-      "additionalDescription": "SER is using 'AudioPlayerApi' to manage audio. \nThis method does not error using SER's system, most audio errors will be logged by AudioPlayerApi to the console.\nYour .ogg file MUST BE:\n- 48kHz\n- single (mono) channel\n- medium quality",
+      "additionalDescription": "SER is using 'AudioPlayerApi' to manage audio.\nStops with an error if the file is missing or cannot be loaded. More detail is printed to the console by AudioPlayerApi.\nLoading reads the whole file at once, and the server pauses while it does. Long files can cause a\nnoticeable freeze, so load clips when the round starts or while waiting for players, not during gameplay.\nYour .ogg file MUST BE:\n- 48kHz\n- single (mono) channel\n- medium quality",
       "requiredFramework": null,
       "returns": null,
       "arguments": [
@@ -11784,10 +11840,12 @@
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "A speaker with this name already exists."
+      ]
     },
     "Speaker.CreateOnPosition": {
-      "syntax": "Speaker.CreateOnPosition \"speaker_name\" x y z volume? min_distance? max_distance? is_stereo? @target_players? update_target_players?",
+      "syntax": "Speaker.CreateOnPosition \"speaker_name\" x y z volume? min_distance? max_distance? is_3D? @target_players? update_target_players?",
       "description": "Creates a speaker in a specified XYZ position.",
       "subgroup": "Audio",
       "essential": false,
@@ -11901,14 +11959,14 @@
           "options": null
         },
         {
-          "name": "is stereo",
+          "name": "is 3D",
           "argumentKind": "BoolArgument",
           "mustBeProvided": false,
           "type": "bool (true or false) value",
-          "description": "Whether the audio will be 3D.",
+          "description": "true: the sound comes from the speaker and gets quieter with distance. false: everyone in range hears it at the same volume.",
           "defaultValue": "True",
           "consumesRemainingValues": false,
-          "syntax": "is_stereo?",
+          "syntax": "is_3D?",
           "enumValues": null,
           "enumDescription": null,
           "enumDescriptions": null,
@@ -11946,10 +12004,12 @@
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "A speaker with this name already exists."
+      ]
     },
     "Speaker.CreatePlayerAttached": {
-      "syntax": "Speaker.CreatePlayerAttached @player_to_attach \"speaker_name\" volume? min_distance? max_distance? is_stereo? @target_players? update_target_players?",
+      "syntax": "Speaker.CreatePlayerAttached @player_to_attach \"speaker_name\" volume? min_distance? max_distance? is_3D? @target_players? update_target_players?",
       "description": "Creates a speaker attached to a player to play audio through.",
       "subgroup": "Audio",
       "essential": false,
@@ -12033,14 +12093,14 @@
           "options": null
         },
         {
-          "name": "is stereo",
+          "name": "is 3D",
           "argumentKind": "BoolArgument",
           "mustBeProvided": false,
           "type": "bool (true or false) value",
-          "description": "Whether the audio will be 3D.",
+          "description": "true: the sound comes from the speaker and gets quieter with distance. false: everyone in range hears it at the same volume.",
           "defaultValue": "True",
           "consumesRemainingValues": false,
-          "syntax": "is_stereo?",
+          "syntax": "is_3D?",
           "enumValues": null,
           "enumDescription": null,
           "enumDescriptions": null,
@@ -12079,12 +12139,13 @@
         }
       ],
       "errors": [
-        "Player does not have a model to attach a speaker to."
+        "Player does not have a model to attach a speaker to.",
+        "A speaker with this name already exists."
       ]
     },
     "Speaker.Destroy": {
       "syntax": "Speaker.Destroy \"speaker_name\"",
-      "description": "Destroys a speaker.",
+      "description": "Destroys a speaker. Its name can be used for a new speaker right away.",
       "subgroup": "Audio",
       "essential": false,
       "additionalDescription": null,
@@ -15635,7 +15696,7 @@
       "description": "Starts a vote and waits until it is completed.",
       "subgroup": "Callvote",
       "essential": false,
-      "additionalDescription": "It also returns the option key that won. If it was a tie, \"tie\" will be returned.",
+      "additionalDescription": "Returns the option key that won. If it was a tie, \"tie\" is returned. If nobody voted, or the vote was stopped early, \"none\" is returned. If another vote is running and the Callvote queue is on, this waits for that vote too.",
       "requiredFramework": "Callvote",
       "returns": "text value",
       "arguments": [
@@ -15685,11 +15746,15 @@
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "Another vote is already running and the Callvote queue is off.",
+        "The Callvote vote queue is full or paused.",
+        "The asking player has already started the most votes allowed this round."
+      ]
     },
     "Vote.Start": {
       "syntax": "Vote.Start \"question\" @player_asking? *options...",
-      "description": "Starts a vote.",
+      "description": "Starts a vote. The script does not wait for the result.",
       "subgroup": "Callvote",
       "essential": false,
       "additionalDescription": null,
@@ -15742,7 +15807,11 @@
           "options": null
         }
       ],
-      "errors": []
+      "errors": [
+        "Another vote is already running and the Callvote queue is off.",
+        "The Callvote vote queue is full or paused.",
+        "The asking player has already started the most votes allowed this round."
+      ]
     }
   },
   "keywords": {
@@ -15752,7 +15821,7 @@
       "description": "Runs everything inside the statement, and if something throws an exception (error), the error will not terminate the script. If there is an 'on_error' statement, it will be executed.",
       "arguments": [],
       "argumentDetails": [],
-      "example": "&collection = Coll.Empty\nattempt\n    Print {Coll.Fetch &collection 2}\nend\n\n# The error is handled by on_error when one is present.\non_error with $message\n    Print \"Handled: {$message}\"\nend",
+      "example": "# This collection is empty, so fetching its second value fails.\n&collection = Coll.Create\nattempt\n    Print {Coll.Fetch &collection 2}\n# The error is handled by on_error when one is present.\non_error with $message\n    Print \"Handled: {$message}\"\nend",
       "isStatement": true,
       "extendsSignal": null,
       "allowedSignals": "ThrewException"
@@ -15763,7 +15832,7 @@
       "description": "Makes a given loop or function (that the 'break' keyword is inside) act as it has completely ended its execution (\"breaks\" free from the loop/function)",
       "arguments": [],
       "argumentDetails": [],
-      "example": "# the execution will \"break\" free after the third iteration\nrepeat 10 with $iteration\n    if {$iteration is 3}\n        break\n    end\n    Print \"iteration {$iteration}\"\nend",
+      "example": "# the execution will \"break\" free after the third iteration\nrepeat 10 with $iteration\n    if $iteration is 3\n        break\n    end\n    Print \"iteration {$iteration}\"\nend",
       "isStatement": false,
       "extendsSignal": null,
       "allowedSignals": null
@@ -16007,7 +16076,7 @@
       "description": "Catches an exception thrown inside of an 'attempt' statement.",
       "arguments": [],
       "argumentDetails": [],
-      "example": "&collection = Coll.Empty\nattempt\n    Print {Coll.Fetch &collection 2}\n    Print \"This line is skipped after the error.\"\non_error with $message $type\n    Print \"Message: {$message}\"\n    Print \"Type: {$type}\"\nend",
+      "example": "# This collection is empty, so fetching its second value fails.\n&collection = Coll.Create\nattempt\n    Print {Coll.Fetch &collection 2}\n    Print \"This line is skipped after the error.\"\non_error with $message $type\n    Print \"Message: {$message}\"\n    Print \"Type: {$type}\"\nend",
       "isStatement": true,
       "extendsSignal": "ThrewException",
       "allowedSignals": null
@@ -16086,7 +16155,7 @@
           "consumesRemainingValues": false
         }
       ],
-      "example": "func $IsAdult with $age\n    return age >= 18\nend\n\n$adult = run $IsAdult 16\nif $adult\n    Print \"You are an adult.\"\nend",
+      "example": "func $IsAdult with $age\n    return $age >= 18\nend\n\n$adult = run $IsAdult 16\nif $adult\n    Print \"You are an adult.\"\nend",
       "isStatement": false,
       "extendsSignal": null,
       "allowedSignals": null

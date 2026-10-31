@@ -23,7 +23,6 @@ const config = {
           path: '.site-docs',
           routeBasePath: '/',
           sidebarPath: './sidebars.mjs',
-          showLastUpdateTime: true,
         },
         blog: false,
         pages: {},
@@ -91,7 +90,7 @@ const config = {
           ],
         },
       ],
-      copyright: `Scripted Events Reloaded · Documentation generated from the SER ${new Date().getFullYear()} language manifest`,
+      copyright: 'Scripted Events Reloaded · Generated from SER 1.0 language data',
     },
     prism: {
       theme: prismThemes.github,

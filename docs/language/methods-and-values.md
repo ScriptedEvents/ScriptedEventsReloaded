@@ -29,7 +29,7 @@ defaults, return types, and defined errors.
 |---|---|
 | Text | `"hello"`, `"Player: {@sender -> name}"` |
 | Number | `10`, `3.5`, `25%` |
-| Duration | `500ms`, `5s`, `2m`, `1h` |
+| Duration | `500ms`, `5s`, `2m`, `1h`, `1d` |
 | Boolean | `true`, `false` |
 | Enum | `ClassD`, `Coin`, `LczCheckpointA` |
 | Color | `#ff8800` |
@@ -49,8 +49,18 @@ $healAmount = Round ((100 + 50) * 25%)
 Print "Remaining: {$remaining}; heal: {$healAmount}"
 ```
 
-Duration suffixes such as `ms`, `s`, `m`, and `h` are used when the number is
-known in the script. Convert a calculated number with `ToDuration`:
+Write decimals with a dot and without thousands separators: `1.5` and `1000`.
+SER rejects `1,5` and `1,000` when the script loads. Numbers always print with
+a dot and without trailing zeros, so `5.0` prints as `5`.
+
+Some arguments need a whole number, such as a count or an index. Giving them a
+decimal like `2.7` stops the script with an error. Use `-> round` or `-> floor`
+first. `-> round` and `Round` round halves away from zero, so `2.5` becomes `3`.
+
+Duration suffixes `ms`, `s`, `m`, `h` and `d` are used when the number is
+known in the script. Always write a suffix, such as `90s` or `5m`. SER rejects
+clock-style times such as `1:30` or `5:00`.
+Convert a calculated number with `ToDuration`:
 
 ```ser
 $seconds = Random 10 30
@@ -58,7 +68,8 @@ $delay = ToDuration $seconds seconds
 wait $delay
 ```
 
-Use `# ` at the beginning of a line for a comment. Comments should explain the
+Use `# ` at the beginning of a line for a comment, or after code on the same
+line. A comment may contain quotes and brackets. Comments should explain the
 reason for an instruction or another non-obvious decision.
 
 ## Return values
@@ -95,6 +106,30 @@ if $enabled is true
     Print $message
 end
 ```
+
+A condition can be stored, or grouped in braces:
+
+```ser
+$isEmpty = {AmountOf @alivePlayers} is 0
+if {$isEmpty is true} or {AmountOf @scpPlayers} is 0
+    Print "Nobody to fight"
+end
+```
+
+Functions made with `func` cannot run inside braces or text. Run them on their
+own line and store the result first:
+
+```ser
+func $Double with $number
+    return $number * 2
+end
+
+$result = run $Double 4
+Print "Result: {$result}"
+```
+
+Extra words after a finished line are an error when the script loads, for
+example `repeat 5 10`.
 
 Use `_` to retain an optional argument's default when a later argument is
 needed. Use `*` as a wildcard only where the selected method documents it.

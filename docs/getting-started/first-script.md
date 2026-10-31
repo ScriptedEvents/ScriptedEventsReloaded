@@ -22,8 +22,8 @@ Use the server console or Remote Admin:
 serrun hello
 ```
 
-Use the script name, not `hello.ser` and not its full path. You should see your
-message followed by confirmation that `hello` was requested to run.
+Use the script name, not `hello.ser` and not its full path. You should see that
+`hello` was requested to run, and then your message.
 
 Remote Admin senders need the `ser.run` permission.
 

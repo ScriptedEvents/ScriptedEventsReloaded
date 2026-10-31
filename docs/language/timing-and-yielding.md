@@ -13,8 +13,10 @@ wait 2s
 Print "Two more seconds passed"
 ```
 
-Known durations may use `ms`, `s`, `m`, or `h`. For a duration calculated at
-runtime, use `ToDuration`.
+Known durations may use `ms`, `s`, `m`, `h`, or `d`. Always write the unit:
+`wait 5` and clock-style times such as `5:00` are errors when the script loads.
+Write `5s` or `5m` instead. For a duration calculated at runtime, use
+`ToDuration`.
 
 ## Wait for a condition
 
@@ -40,8 +42,24 @@ inspect it with:
 serhelp MethodName
 ```
 
-Every `forever` loop must reach a yielding instruction on every repeating path.
-A branch that repeatedly uses `continue` before the only `wait` can still
-monopolize the server thread.
+Every `forever` loop must reach a pause on every repeating path. A branch that
+repeatedly uses `continue` before the only `wait` can still freeze the server.
+
+## When SER stops a busy script
+
+SER stops a script with an error in these cases, with SafeScripts on or off:
+
+- it keeps the server busy for 5 seconds without a pause, for example a loop
+  with no `wait`;
+- functions call each other more than 200 levels deep without finishing, for
+  example a function that calls itself with no stopping condition;
+- scripts start each other more than 16 times in a row without a pause, for
+  example an event script that triggers its own event.
+
+`attempt` cannot catch these stops. Fix the loop or function instead.
+
+With SafeScripts on, SER also pauses a loop for one frame after 1000 passes or
+5 ms without a pause. Short loops, such as `repeat 100` over players, still
+finish at once.
 
 Next: [commands and events](../guides/flags-events-and-commands.md).

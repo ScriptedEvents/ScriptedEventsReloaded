@@ -23,7 +23,8 @@ Broadcast @all 5s "Be ready for a Hot Potato!"
 ```
 
 The flag starts the script with the round. Half the time it stops immediately;
-the other half announces itself.
+the other half announces itself. `Print` writes to the server console, so only
+you see whether the event was loaded.
 
 ## 2. Repeat, but always give the server room to breathe
 
@@ -38,8 +39,8 @@ end
 `Random 30 90` chooses the delay. `ToDuration` turns that number into something
 `wait` accepts.
 
-Every path through a `forever` loop must eventually wait or otherwise yield.
-Without that pause, a script could monopolize the server thread.
+Every pass through a `forever` loop must reach a `wait`. Without it, the
+script can freeze the server.
 
 ## 3. Choose a carrier
 
@@ -115,6 +116,13 @@ end
 If the potato is still held, its current owner explodes. Either way, the item
 is destroyed so the event does not leave a special weapon behind. Finally, the
 script decides whether to run another iteration.
+
+## Try it
+
+Save the complete script as `hotpotato.ser`, run `serreload` and `serstatus`,
+then restart the round. If you already turned on the bundled `hotPotato.ser`
+example, turn it off first: two scripts cannot share a name. The server console shows "Hot Potato event was loaded"
+when this round uses it. Restart the round again if it was not loaded.
 
 ## What you just used
 

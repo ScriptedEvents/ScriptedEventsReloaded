@@ -60,18 +60,27 @@ npm run build --prefix website
 Use `tools/package-release.ps1` only when preparing distributable release
 bundles. See [`PROJECT_GUIDE.md`](./PROJECT_GUIDE.md) for architecture,
 configuration-specific builds, and release smoke-testing expectations.
+The [release guide](./docs/developer/releasing.md) describes the complete package.
+
+GitHub's hosted runners do not have the SCP:SL reference DLLs. Before merging
+changes to C# code, examples, the project file or NuGet dependencies, a maintainer
+must run both Release and EXILED builds locally and record the results in the PR.
+The hosted workflows verify the website, editors, console bridge and isolated
+symbol search. A green hosted workflow alone does not verify the plugin DLLs.
 
 ## Publish the VS Code extension
 
 Publish the current `main` branch from the repository root:
 
 ```powershell
-.\tools\publish-vscode-extension.ps1 -Version 1.6.1
+.\tools\publish-vscode-extension.ps1 -Version 1.7.0
 ```
 
 The command starts a GitHub workflow that builds, tests, packages and publishes
 the extension. It accepts stable `major.minor.patch` versions, releases only
 from `main`, and keeps the finished `.vsix` as a downloadable workflow artifact.
+Commit the same version in the extension's `package.json` and `package-lock.json`
+before running it. The workflow refuses a version that differs from the checkout.
 
 Marketplace access needs to be connected once. Open the
 [ElektrykAndrzej publisher page](https://marketplace.visualstudio.com/manage/publishers/ElektrykAndrzej),

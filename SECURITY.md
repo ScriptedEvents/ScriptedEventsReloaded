@@ -9,6 +9,9 @@ release before reporting a problem that may already be fixed.
 
 Please use a
 [private GitHub security advisory](https://github.com/ScriptedEvents/ScriptedEventsReloaded/security/advisories/new).
+If that link does not let you send a report, join the
+[SER Discord server](https://discord.gg/3j54zBnbbD) and ask a moderator for a
+private contact. Do not post the details in a public channel.
 Do not open a public issue for a problem that could expose a server, its files,
 or its players.
 

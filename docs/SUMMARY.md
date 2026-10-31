@@ -1,6 +1,7 @@
 # Table of contents
 
 - [Start here](README.md)
+- [Upgrade to SER 1.0](guides/upgrading-to-1-0.md)
 - Tutorial: make something
   - [Install and verify SER](getting-started/installation.md)
   - [Make the server say something](getting-started/first-script.md)
@@ -26,3 +27,4 @@
   - [Event Pack: Deathmatch and Duel](guides/event-pack.md)
 - [Translation policy](translations.md)
 - [Language specification](../language_specification.md)
+- [Prepare a release](developer/releasing.md)

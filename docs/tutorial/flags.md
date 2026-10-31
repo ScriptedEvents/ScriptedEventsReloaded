@@ -5,20 +5,20 @@ A method says **what** should happen. A flag says **when** it should happen.
 With one line at the top of a script, SER can turn ordinary methods into a
 player command or connect them to a game event.
 
-## Give players a `.medic` command
+## Give players a `.firstaid` command
 
-Create `medic.ser`:
+Create `firstaid.ser`:
 
 ```ser
-!-- CustomCommand medic
+!-- CustomCommand firstaid
 -- availableFor player
 -- requireSender
 -- description "Restores 35 health"
 -- cooldown 30s
 
 Heal @sender 35
-Hint @sender 4s "<color=#73ff73>Medic charge used: +35 HP</color>"
-Reply "Medic charge used."
+Hint @sender 4s "<color=#73ff73>+35 HP</color>"
+Reply "Healed 35 HP."
 ```
 
 Save the file. SER does not notice a new command file on its own, so reload and
@@ -29,12 +29,12 @@ serreload
 serstatus
 ```
 
-A player can now enter `.medic` in their client console. Do this
+A player can now enter `.firstaid` in their client console. Do this
 reload-and-check step every time you add a new command or event script.
 
 The script has three parts:
 
-1. `!-- CustomCommand medic` binds this script to the command.
+1. `!-- CustomCommand firstaid` binds this script to the command.
 2. The `--` lines configure who may use it and how often.
 3. The ordinary methods perform the useful work.
 
@@ -45,7 +45,7 @@ player-backed sender exists.
 
 ## Welcome players automatically
 
-Create `welcome.ser`:
+Create `joinmessage.ser`:
 
 ```ser
 !-- OnEvent Joined
@@ -63,7 +63,8 @@ serreload
 serstatus
 ```
 
-Now join the server, or ask someone to join, to see the welcome.
+Now join the server, or ask someone to join, to see the welcome. Test dummies
+do not count: the game does not send `Joined` for them.
 
 This time there is no command to run. `OnEvent Joined` starts the script when a
 player joins. SER supplies `@evPlayer`, meaning **the player involved in this

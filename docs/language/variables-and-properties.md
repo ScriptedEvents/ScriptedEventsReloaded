@@ -22,6 +22,9 @@ $message = "Welcome"
 &names = Coll.Create
 ```
 
+The value must suit the prefix. `@target = 5` is an error when the script
+loads.
+
 Predefined variables such as `@all`, `@alivePlayers`, and `@scpPlayers` are
 provided by SER. Event and command flags can inject additional local variables.
 Run `serhelp variables` for the current predefined list.
@@ -52,7 +55,31 @@ Print "Selected player: {$name}"
 Print "Their role: {@target -> role}"
 ```
 
-`~` escapes SER interpolation characters when literal braces are required.
+SER fills in the braces when the text is used. Once you store the text, for
+example in a variable or collection, it keeps the values it had at that moment.
+
+Functions cannot run inside braces. Store a function's result in a variable
+first, then put the variable in the text.
+
+### Show braces or quotes as normal text
+
+To show `{...}` as written instead of filling in a value, put `~` before it:
+
+```ser
+Print "Type ~{$name} to see the name"
+```
+
+This prints `Type {$name} to see the name`. A single brace works too:
+`"Press ~{ to open"` prints `Press { to open`.
+
+To put a double quote inside quoted text, put a backtick (`` ` ``) before it.
+The backtick makes SER treat the next character as normal text:
+
+```ser
+Print "The sign says `"Keep out`"."
+```
+
+This prints `The sign says "Keep out".`
 
 ## Properties
 

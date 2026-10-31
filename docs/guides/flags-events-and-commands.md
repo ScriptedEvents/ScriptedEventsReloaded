@@ -37,10 +37,19 @@ Command arguments become local literal variables:
 !-- CustomCommand announce
 -- availableFor Player RemoteAdmin
 -- requireSender
+-- neededPermission announce.use
+-- cooldown 30s
 -- arguments message
 
 Broadcast @all 8s "{$message}<br> - {@sender -> name}"
 ```
+
+> **Warning:** without `-- neededPermission` or `-- neededRank`, every player
+> could use this command to broadcast any text to everyone. Grant
+> `announce.use` only to the groups that should have it. See
+> [Remote Admin permissions](../getting-started/installation.md#remote-admin-permissions).
+
+Players must put a message with spaces in quotes: `.announce "Hello everyone"`.
 
 An argument ending with `?` is optional. Required arguments must come first.
 Permissions, ranks, cooldowns, and use limits are documented by
@@ -84,18 +93,15 @@ end
 ```
 
 `IsAllowed false` changes the game event. `stop` prevents later SER
-instructions in this section from running. Put `IsAllowed` before any `Wait` or
+instructions in this section from running. Put `IsAllowed` before any `wait` or
 other pause.
 
-:::warning SafeScripts and event cancellation
-
-`IsAllowed` cannot cancel the current event while SafeScripts is enabled. The
-safety pause lets the game continue the event before the script can change it.
-Keep SafeScripts enabled for general scripts. If a script must cancel an event,
-turn it off only after checking every active script for loops that can freeze the
-server.
-
-:::
+> **Warning — SafeScripts and event cancellation:** `IsAllowed` cannot cancel
+> the current event while SafeScripts is on, which is the default. The safety
+> pause lets the game continue the event before the script can change it. Keep
+> SafeScripts on for general scripts. If a script must cancel an event, turn it
+> off in [SER's settings](../getting-started/installation.md#ser-settings) only
+> after checking every active script for loops that can freeze the server.
 
 ### Change a hit's damage
 
@@ -109,14 +115,12 @@ attacker:
 *evDamageHandler -> damage = 25
 ```
 
-:::warning SafeScripts and hit damage
-
-This changes the current hit only with SafeScripts disabled and before any
-`Wait` or other pause. With SafeScripts enabled, the hit continues before the
-script can change it. Keep SafeScripts enabled for general scripts; turn it off
-only after checking every active script for loops that can freeze the server.
-
-:::
+> **Warning — SafeScripts and hit damage:** this changes the current hit only
+> with SafeScripts off and before any `wait` or other pause. With SafeScripts on,
+> the hit continues before the script can change it. Keep SafeScripts on for
+> general scripts; turn it off in
+> [SER's settings](../getting-started/installation.md#ser-settings) only after
+> checking every active script for loops that can freeze the server.
 
 Only standard damage handlers have a damage amount to change. Other handlers
 return an error if you try to set this property.
@@ -151,7 +155,7 @@ Hint @evPlayer 5s "UCR role: {*evRole -> name}"
 
 Run `serhelp ucrevents` to list the events exposed by the installed UCR
 version. Use `IsAllowed false` in `Registering` or `Spawning` to stop that
-action.
+action. This works only with SafeScripts turned off.
 
 ## Other flags
 

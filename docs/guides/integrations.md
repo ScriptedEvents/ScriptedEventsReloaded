@@ -44,7 +44,7 @@ arguments.
 
 1. a role identifier and display name;
 2. a base SCP:SL role;
-3. a spawn system;
+3. an optional spawn system;
 4. optional callbacks and properties.
 
 Use:
@@ -67,7 +67,7 @@ spawned, or removed. Discover the installed surface instead of assuming role
 IDs or behavior:
 
 ```text
-serhelp methods UncomplicatedCustomRoles
+serhelp methods UCR
 serhelp ucrevents
 serhelp UCR.GetRole
 serhelp UCR.GetRoles
@@ -84,7 +84,8 @@ Broadcast @evPlayer 5s "You spawned as {*evRole -> name}."
 ```
 
 `Registering` and `Spawning` can be cancelled. Use `IsAllowed false` in the
-event script to stop the registration or spawn.
+event script to stop the registration or spawn. This works only with
+SafeScripts turned off in [SER's settings](../getting-started/installation.md#ser-settings).
 The other four events report what happened and cannot be cancelled.
 
 Role references expose `id` and `name`, then forward UCR's role properties.
@@ -116,6 +117,6 @@ method rather than relying on a copied list.
 ## Network operations
 
 HTTP requests, Discord webhooks, and IP-information lookups share the timeout
-and maximum response-size limits in the SER plugin configuration. Requests
+and maximum response-size limits in [SER's settings](../getting-started/installation.md#ser-settings). Requests
 participate in normal script execution: `attempt` can handle their errors, and
 stopping or reloading a waiting script cancels its pending work.

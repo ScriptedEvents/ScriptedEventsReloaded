@@ -1,5 +1,7 @@
 const tutorialSidebar = [
   'README',
+  'guides/upgrading-to-1-0',
+  'releases',
   {
     type: 'category',
     label: 'Tutorial: make something',
@@ -30,6 +32,7 @@ const tutorialSidebar = [
       'guides/integrations',
       'guides/debugging',
       'guides/examples',
+      'guides/event-pack',
     ],
   },
   {
@@ -49,7 +52,7 @@ const tutorialSidebar = [
   {
     type: 'category',
     label: 'Contributing',
-    items: ['developer/project-guide'],
+    items: ['developer/project-guide', 'developer/releasing'],
   },
 ];
 

@@ -56,11 +56,11 @@ serexamples
 ```
 
 SER creates an `Example Scripts` folder containing small commands, welcome
-messages, utilities, custom roles, and complete events. Every generated
-filename starts with `#`, so examples are safe and disabled until you choose
-one.
+messages, utilities, custom roles, and complete events. Every generated file or
+folder name starts with `#`, so the examples stay off until you choose one.
 
-To enable an example, copy it or remove the leading `#`, then run:
+To turn one on, remove the leading `#` from its name (or copy it to a new name
+without `#`), then run:
 
 ```text
 serreload
@@ -82,6 +82,31 @@ and return to the details below only when you need them.
 
 ## Installation reference
 
+### SER settings
+
+SER creates its settings file the first time it loads:
+
+| Your server uses | Settings file |
+|---|---|
+| LabAPI | `LabAPI/configs/<port>/SER/config.yml` |
+| EXILED | Your EXILED plugin config, usually `EXILED/Configs/<port>-config.yml`. Search it for `safe_scripts` to find SER's section. |
+
+On Windows the `LabAPI` and `EXILED` folders are inside
+`%APPDATA%\SCP Secret Laboratory\`. On Linux they are inside
+`~/.config/SCP Secret Laboratory/`.
+
+| Setting | What it changes | Recommended |
+|---|---|---|
+| `is_enabled` | Set to `false` to turn SER off. No scripts, script events or script commands load. | `true` |
+| `safe_scripts` | Slows scripts down slightly to help stop them from freezing the server. While it is on, `IsAllowed` cannot cancel events. | `true`, unless a script must cancel events and you have checked every active script |
+| `send_init_message` | Prints a short SER summary in the server console when SER is ready. | `true` |
+| `send_logo` | Prints the large SER logo at startup. | `false` |
+| `show_contributor_badges` | Shows a temporary badge to SER contributors who have no server rank. | Your choice |
+| `network_request_timeout_seconds` | How long an HTTP, Discord or IP lookup may take before SER gives up. | `15` |
+| `max_network_response_bytes` | The largest reply SER accepts from those requests. | `1048576` (1 MB) |
+
+Restart the server after you change a setting.
+
 ### Remote Admin permissions
 
 The server console can use administrative SER commands directly. Remote Admin
@@ -94,16 +119,39 @@ groups need the matching permission:
 | `ser.stop` | `serstop`, `serstopall` |
 | `ser.docs` | `serdocs` |
 
-`serhelp` needs no SER permission. `serexamples` is server-console-only because
-it writes files.
+`serhelp` needs no SER permission. `serexamples` works only in the server
+console because it writes files.
+
+SER asks LabAPI whether a player has a permission. A Remote Admin rank, even
+`owner`, does not give these permissions by itself. On a LabAPI server, add them
+in `LabAPI/configs/permissions.yml`, under the same group name your rank uses in
+`config_remoteadmin.txt`:
+
+```yaml
+admin:
+  inherited_groups: []
+  permissions:
+  - ser.run
+  - ser.reload
+  - ser.stop
+```
+
+`ser.*` gives every SER permission. Restart the server after you change the
+file. If your server uses another permission plugin that works with LabAPI,
+add the permissions there instead.
+
+Permissions you name in a script, such as `-- neededPermission serexamples.smite`
+or the Event Pack's `serverevent.manage`, are granted the same way.
 
 ### Building from source
 
-Release maintainers can build both supported hosts with:
+Release maintainers: set up the game references described in
+[CONTRIBUTING](../../CONTRIBUTING.md), then run these commands in the
+repository folder:
 
 ```text
-dotnet build --configuration Release
-dotnet build --configuration EXILED
+dotnet build SER.csproj -c Release
+dotnet build SER.csproj -c EXILED
 ```
 
 The results are written to `bin/LABAPI/net48/` and `bin/EXILED/net48/`.

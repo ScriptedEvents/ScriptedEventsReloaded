@@ -87,6 +87,16 @@ function rewriteRepositoryLinks(content, relativeFilename) {
     },
   );
 
+  // Repository pages that are not part of the site open on GitHub.
+  rewritten = rewritten.replace(
+    /(?:\.\.\/)+CHANGELOG\.md/g,
+    () => relativeDocLink(relativeFilename, 'releases.md'),
+  );
+  rewritten = rewritten.replace(
+    /(?:\.\.\/)+(CONTRIBUTING|SECURITY|THIRD_PARTY_LICENSES)\.(md|txt)/g,
+    (_match, name, extension) => `https://github.com/ScriptedEvents/ScriptedEventsReloaded/blob/main/${name}.${extension}`,
+  );
+
   return rewritten
     .split(/(```[\s\S]*?```)/g)
     .map((segment, index) => index % 2 === 0 ? segment.replaceAll('<br>', '<br />') : segment)
@@ -556,6 +566,10 @@ function copyStaticAssets() {
     throw new Error('Missing SER Visual Editor.html. Build the SER tooling before building the documentation site.');
   }
   fs.copyFileSync(editorSource, path.join(editorDirectory, 'index.html'));
+  for (const notice of ['LICENSE', 'THIRD_PARTY_LICENSES.txt']) {
+    fs.copyFileSync(path.join(repositoryDirectory, notice), path.join(staticDirectory, notice));
+    fs.copyFileSync(path.join(repositoryDirectory, notice), path.join(editorDirectory, notice));
+  }
   fs.copyFileSync(path.join(repositoryDirectory, 'scriptedeventslogo.png'), path.join(imageDirectory, 'logo.png'));
 }
 
@@ -568,6 +582,10 @@ languageSpecification = languageSpecification.replace(/^# .+$/m, '# Language spe
 languageSpecification = rewriteRepositoryLinks(languageSpecification, 'language-specification.md');
 write('language-specification.md', `${frontMatter('Language specification', {sidebar_label: 'Language specification'})}\n${languageSpecification}`);
 write('developer/project-guide.md', `${frontMatter('SER developer guide', {sidebar_label: 'Developer guide'})}\n${rewriteRepositoryLinks(fs.readFileSync(path.join(repositoryDirectory, 'PROJECT_GUIDE.md'), 'utf8'), 'developer/project-guide.md')}`);
+const releaseNotes = fs.readFileSync(path.join(repositoryDirectory, 'CHANGELOG.md'), 'utf8')
+  .replace(/\]\(docs\//g, '](')
+  .replaceAll('VS%20Code%20Extension/CHANGELOG.md', 'https://github.com/ScriptedEvents/ScriptedEventsReloaded/blob/main/VS%20Code%20Extension/CHANGELOG.md');
+write('releases.md', `${frontMatter('SER releases', {sidebar_label: 'Release notes'})}\n${rewriteRepositoryLinks(releaseNotes, 'releases.md')}`);
 
 const exampleMaps = buildExamples();
 const constructs = buildReference(exampleMaps);

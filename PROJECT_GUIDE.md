@@ -2,7 +2,7 @@
 
 This guide describes the current architecture and development workflow of Scripted Events Reloaded (SER). It is intended for contributors and release maintainers. The implementation remains the source of truth; the beginner tutorial lives in `docs/`, compact syntax is documented in `language_specification.md`, and generated runtime reference is exposed through `serhelp`.
 
-Last verified against the repository: 2026-07-13.
+Last verified against the repository: 2026-10-29.
 
 ## 1. Project at a glance
 
@@ -15,7 +15,7 @@ SER is a .NET Framework 4.8 plugin that compiles and executes `.ser`/`.txt` scri
 | `Full Debug` | LabAPI, `DEBUG` and `SIGNAL` enabled | `SER.dll` | `bin/LABAPI/net48/` |
 | `Partial Debug` | LabAPI, `SIGNAL` enabled | `SER.dll` | `bin/LABAPI/net48/` |
 
-The repository currently has no standalone unit-test project. The build does contain an important integration check: after compiling the DLL, MSBuild loads it, indexes its methods, compiles every embedded example script, and initializes several registries. This catches many parser and registration regressions, but it does not simulate a running game server.
+The only standalone test project is `Tooling/SymbolFinder.Tests` (see [section 17](#17-symbol-finder-for-tool-authors)). The build also contains an important integration check: after compiling the DLL, MSBuild loads it, indexes its methods, compiles every embedded example script, and initializes several registries. This catches many parser and registration regressions, but it does not simulate a running game server.
 
 ## 2. Repository map
 
@@ -44,7 +44,7 @@ Important root files:
 - `SER Visual Editor.html` and `ser_method_info.js` are generated and intentionally ignored by Git.
 - `Tooling` owns the shared JavaScript language core and the maintainable visual-editor source.
 - `VS Code Extension/src` is the maintainable extension source; `out` contains synchronized runtime artifacts.
-- `packages.config` is legacy metadata; `PackageReference` entries in `SER.csproj` control current NuGet restore.
+- NuGet packages are the `PackageReference` entries in `SER.csproj`. Update the `Northwood.LabAPI` and `ExMod.Exiled` versions by hand so they match the game release the plugin targets.
 
 ## 3. Local development and build
 
@@ -170,7 +170,7 @@ The first token whose `TryInit` succeeds wins. Unknown input falls back to a pla
 
 ### 6.3 Contexting
 
-`Contexter` turns tokenized lines into executable contexts. A stack tracks nested `StatementContext` instances. Block starters are pushed, children are attached to the current statement, and `end` pops the current block. Extenders such as `else`, `elif` and `onerror` replace/extend the active statement according to their interfaces and signals.
+`Contexter` turns tokenized lines into executable contexts. A stack tracks nested `StatementContext` instances. Block starters are pushed, children are attached to the current statement, and `end` pops the current block. Extenders such as `else`, `elif` and `on_error` replace/extend the active statement according to their interfaces and signals.
 
 Compilation returns `Result`/`TryGet<T>` errors with script line context. It should not depend on a live player or round unless a specific token/argument is explicitly dynamic.
 
@@ -184,6 +184,8 @@ Contexts fall into two main runtime categories:
 - `YieldingContext` returns `IEnumerator<float>` and may pause execution.
 
 Methods follow the same split through `SynchronousMethod` and `YieldingMethod`, with returning variants for each. `BetterCoros` owns common coroutine error handling and observes a script's killed state. `SafeScripts` introduces frame yields around method execution, but it is not a substitute for explicit waits in intentionally long or infinite script loops.
+
+`ScriptSafety` guards the main thread in both SafeScripts modes. It throws `ScriptSafetyStop` (which `attempt` does not catch) when a script runs 5 seconds since its last resume, when inline function calls nest more than 200 frames deep, or when scripts start each other synchronously more than 16 times. With SafeScripts on, loops also yield one frame after 1000 passes or 5 ms. New loop contexts must call `ShouldPauseAfterPass()` after each pass, and every resume path must call `ScriptSafety.MarkResumed`.
 
 `Script.MarkAsStopped()` removes a script from the running registry and sets `Killed`. New runtime work must remain attached to the script-aware coroutine path when cancellation and script-level error reporting are expected; detached coroutines can outlive their originating script.
 
@@ -293,7 +295,7 @@ UCR 9.6.0 lifecycle events follow the same optional-catalog pattern. `!-- OnUCR 
 
 `EventHandler.Clear()` executes stored unsubscribe actions and clears handler state. Any additional event binding mechanism should follow this pattern.
 
-`FrameworkBridge` probes for EXILED, Callvote and UncomplicatedCustomRoles. Methods implementing `IDependOnFramework` are unavailable until their framework is detected and loaded. Release testing should cover both absence and presence of every optional framework represented in the shipped method set.
+`FrameworkBridge` probes for EXILED, Callvote, UncomplicatedCustomRoles and ProjectMER (`ProjectMapEditorReborn`). Methods implementing `IDependOnFramework` are unavailable until their framework is detected and loaded. Release testing should cover both absence and presence of every optional framework represented in the shipped method set.
 
 ## 13. File I/O and security boundaries
 
@@ -382,3 +384,45 @@ The build-time example validator proves that the assembly can be loaded, core me
 - generated editor behavior in a browser.
 
 Changes in these areas require targeted tests or a clean-server smoke test even when every build is green.
+
+## 17. Symbol finder for tool authors
+
+`SerSymbolCatalogue.Capture()` reads initialized SER registries. Capture on the
+host's registry thread after registration finishes, then use the immutable
+snapshot for searches. Rebuild the snapshot after registrations change.
+The catalogue includes methods and aliases, events and event variables, enums,
+registered object and basic value properties, keywords, global variable names,
+and flags. It does not read variable values or running scripts' local variables.
+Optional event metadata is present only when its assembly has been discovered;
+tooling hosts can use the existing optional event loaders before capture.
+
+```csharp
+var finder = new SerSymbolFinder(SerSymbolCatalogue.Capture());
+var result = await finder.FindAsync(query, scorer: null, limit: 10,
+    cancellationToken: cancellationToken);
+```
+
+Supply `ISerRelevanceScorer? scorer` per call. Null performs deterministic local
+search. SER does not store a global scorer or depend on a scoring provider.
+Canonical IDs include the symbol kind and, where needed, its declaring type and
+assembly name. They do not include assembly versions. Results retain the original
+catalogue records; a scorer can only assign relevance numbers to their IDs.
+
+Local ranking uses exact names and aliases, prefixes, name words, substrings,
+description words, then edit distance for spelling mistakes. Ties use ordinal
+symbol IDs. Compiler spelling suggestions are unchanged.
+
+Strong name matches offer the first 128 candidates for scoring. Weaker queries
+offer the full snapshot, including candidates with no shared words. Exact name
+and alias matches remain first after scoring. All candidates must receive one
+finite score in [0,1]; missing, duplicate, unknown or invalid scores discard the
+entire scoring response. Exceptions and timeouts return the same local results
+as null scoring. Caller cancellation is propagated. The default scoring deadline
+is 12 seconds, configurable per call up to 60 seconds; results are capped at 50
+and queries at 300 characters.
+
+Run the isolated search tests with:
+
+```text
+dotnet test Tooling/SymbolFinder.Tests/SymbolFinder.Tests.csproj -c Release
+```

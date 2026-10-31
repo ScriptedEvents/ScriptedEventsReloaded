@@ -88,8 +88,7 @@ scripts. Variables become worthwhile only when you need to remember a result.
 
 ## What if a player leaves?
 
-They get removed from the variable. If your `@classDInHcz` variable had three 
-players and one leaves, the variable will contain two players after that.
-Keep that in mind!
+They are removed from it. If `@classDInHcz` held three players and one leaves,
+it now holds two.
 
 Next: [remember values and inspect players](variables-and-properties.md).

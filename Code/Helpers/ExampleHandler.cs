@@ -104,6 +104,11 @@ public static class ExampleHandler
             return (methodContractError, examples.Keys.ToArray());
         }
 
+        if (VerifyKeywordExamples() is { } keywordExampleError)
+        {
+            return (keywordExampleError, examples.Keys.ToArray());
+        }
+
         if (AuditRegressionChecks.Verify() is { } auditError)
         {
             return (auditError, examples.Keys.ToArray());
@@ -451,6 +456,49 @@ public static class ExampleHandler
         }
 
         public static void Raise() => Raised?.Invoke(new EventRegistrationAuditArgs());
+    }
+
+    /// <summary>
+    ///     Compiles the example of every keyword. These examples are shown by serhelp, the VS Code extension and
+    ///     the visual editor, so a broken one teaches script authors something that does not work.
+    /// </summary>
+    private static string? VerifyKeywordExamples()
+    {
+        foreach (var keyword in TokenSystem.Tokens.ContextableKeywordToken.KeywordContexts)
+        {
+            string? example;
+            try
+            {
+                example = keyword.Example;
+            }
+            catch (Exception exception)
+            {
+                return $"The example of keyword '{keyword.KeywordName}' could not be read: {exception.Message}";
+            }
+
+            if (string.IsNullOrWhiteSpace(example))
+            {
+                return $"Keyword '{keyword.KeywordName}' has no example.";
+            }
+
+            if (ScriptSection.Split($"keyword_{keyword.KeywordName}", example!)
+                .HasErrored(out var splitError, out var sections))
+            {
+                return $"The example of keyword '{keyword.KeywordName}' could not be split: {splitError}";
+            }
+
+            foreach (var section in sections)
+            {
+                if (Script.CreateByVerifiedSection(section, ScriptExecutor.Get())
+                    .Compile()
+                    .HasErrored(out var error))
+                {
+                    return $"The example of keyword '{keyword.KeywordName}' does not compile: {error}";
+                }
+            }
+        }
+
+        return null;
     }
 
     private static string? VerifyMethodContracts()

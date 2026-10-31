@@ -6,14 +6,14 @@
 !-- OnEvent Teleporting
 -- require @evPlayer
 
-# when ran, will inform the player that he cant teleport
+# when ran, will inform the player that they can't teleport
 # and will disallow him from teleporting
 func Decline
     Hint @evPlayer 2s "<color=red><b>You cannot move - too many people are looking at you!</b></color>"
     IsAllowed false
 end
 
-# if previously decided that 173 cant move, respect the decision
+# if previously decided that 173 can't move, respect the decision
 if {GetPlayerData @evPlayer can_teleport true} is false 
     run Decline
     stop

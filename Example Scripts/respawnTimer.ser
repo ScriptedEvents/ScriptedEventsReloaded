@@ -5,18 +5,18 @@
 
 $separator = "               "
 
-# forever loop makes it continue until the server restarts
-# so we dont have to worry about the respawn timer stopping
+# the forever loop keeps running until the round ends;
+# SER starts it again next round
 forever
     wait 1s
 
     # fetch duration to next wave for chaos
     $chaosWave = FormatDuration {GetWaveTimer chaosWave} "MMm SSs"
-    $miniChaosWave = FormatDuration {GetWaveTimer miniChaosWave} "MMs SSs"
+    $miniChaosWave = FormatDuration {GetWaveTimer miniChaosWave} "MMm SSs"
 
     # fetch duration to next wave for mtf
     $mtfWave = FormatDuration {GetWaveTimer mtfWave} "MMm SSs"
-    $miniMtfWave = FormatDuration {GetWaveTimer miniMtfWave} "MMs SSs"
+    $miniMtfWave = FormatDuration {GetWaveTimer miniMtfWave} "MMm SSs"
 
     # create the hint to be sent to spectators
     $hint = "<size=30>respawn waves:<br></size><size=20>"

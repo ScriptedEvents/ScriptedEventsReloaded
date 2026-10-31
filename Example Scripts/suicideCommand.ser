@@ -15,4 +15,4 @@ if {@sender -> isAlive} is false
 end
 
 Reply "Your character has been terminated."
-Kill @sender
+Kill @sender "Used .suicide"

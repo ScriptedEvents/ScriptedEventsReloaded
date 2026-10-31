@@ -1,21 +1,33 @@
 # Disabled by default: remove # from the filename to enable this script.
+# Zombie bites can infect humans. An infected player turns into a zombie
+# after one minute unless they use a medkit or SCP-500.
 
-# this script handles infections done by zombie players
-# and turning infected players into other zombies
+# This section turns infected players into zombies when their time runs out.
 
 !-- OnEvent RoundStarted
 
 forever
     wait 1s
-    
+
     over @all with @plr
         wait 1ms
+
+        # The player may have left during the short wait above.
+        if {AmountOf @plr} is 0
+            continue
+        end
 
         # infection date not set -> not infected
         if {HasPlayerData @plr date_of_death_by_infection} is false
             continue
         end
-        
+
+        # A bite can be saved just after the victim died. Dead players are not infected.
+        if {@plr -> isAlive} is false
+            ClearPlayerData @plr date_of_death_by_infection
+            continue
+        end
+
         # if the current date is "lower" than the date of death
         # it means that the player is not fully infected
         if {Date.Current} < {GetPlayerData @plr date_of_death_by_infection}
@@ -27,11 +39,11 @@ forever
         # 1) clear the infection status
         ClearPlayerData @plr date_of_death_by_infection
 
-        # 2) drop inventory so the items dont get lost
+        # 2) drop inventory so the items don't get lost
         ClearInventory @plr drop
 
-        # 3) change player to zombie
-        SetRole @plr Scp0492
+        # 3) change player to zombie where they stand
+        SetRole @plr Scp0492 None
     end
 end
 
@@ -50,7 +62,7 @@ if {@attacker -> role} isnt "Scp0492"
     stop
 end
 
-# cant infect an SCP
+# SCPs can't be infected
 if {@victim -> team} is "SCPs"
     stop
 end
@@ -65,7 +77,7 @@ if {HasPlayerData @victim date_of_death_by_infection} is false
     Broadcast @attacker 3s "You infected {@victim -> name}!"
     *date = Date.Offset {Date.Current} add 1m
 else
-    # when was bit before, remove 20 seconds from the date
+    # if the victim was bitten before, remove 20 seconds from the date
     # so the infection happens faster
     Broadcast @attacker 3s "You infected {@victim -> name} even more!"
     *date = GetPlayerData @victim date_of_death_by_infection
@@ -77,7 +89,7 @@ SetPlayerData @victim date_of_death_by_infection *date
 Broadcast @victim 7s "You are infected by a zombie - use a medkit or SCP-500 to not turn into a zombie!"
 
 
-# if a player changes their role, their infection status should be reset 
+# if a player changes their role, their infection status should be reset
 # e.g. role is changed by admin, death, other plugin etc.
 
 !-- OnEvent ChangedRole
@@ -86,13 +98,13 @@ Broadcast @victim 7s "You are infected by a zombie - use a medkit or SCP-500 to 
 ClearPlayerData @evPlayer date_of_death_by_infection
 
 
-# if a player uses a medkit or SCP-500, 
-# his infection will be cleared
+# if a player uses a medkit or SCP-500,
+# their infection will be cleared
 
 !-- OnEvent UsedItem
 -- require @evPlayer *evUsableItem
 
-# dont do anything if the player was not infected
+# don't do anything if the player was not infected
 if {HasPlayerData @evPlayer date_of_death_by_infection} is false
     stop
 end

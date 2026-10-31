@@ -2,14 +2,15 @@
 # Short spawn protection
 # Replaces a basic spawn-protection plugin.
 # Change 5s and the effect intensity to match your server balance.
+# Each intensity point blocks 0.5% of damage, so 200 blocks all damage.
 
 !-- OnEvent ChangedRole
--- require @evPlayer $evNewRole
+-- require @evPlayer
 
-# Spectators and unassigned players do not need protection.
-if $evNewRole is "Spectator" or $evNewRole is "None"
+# Spectators, Overwatch and unassigned players do not need protection.
+if {@evPlayer -> isAlive} is false
     stop
 end
 
-GiveEffect @evPlayer DamageReduction 5s 255
+GiveEffect @evPlayer DamageReduction 5s 200
 Hint @evPlayer 5s "<color=#73ff73>Spawn protection active for 5 seconds.</color>"

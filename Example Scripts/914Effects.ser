@@ -19,6 +19,7 @@ elif $evKnobSetting is "Coarse"
     Damage @evPlayer 50 "SCP-914 Coarse output"
     
     # make the player not teleport to the out section of scp 914, but a random room in HCZ
+    # (this also stops SCP-914 from upgrading the player's items)
     IsAllowed false
     TPRoom @evPlayer HeavyContainment
 

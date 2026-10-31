@@ -1,12 +1,17 @@
 # Disabled by default: remove # from the filename to enable this script.
+# Adds a "surfacesmite" Remote Admin command that kills one random living player on Surface.
+# Only staff with the serexamples.smite permission can use it.
 !-- CustomCommand surfacesmite
--- description "Kills a random player currently in the Surface Zone."
+-- description "Kills a random living player in the Surface Zone."
+-- neededPermission serexamples.smite
+-- globalCooldown 30s
 
 Countdown @all 10s "A random person on surface is going to be killed in %seconds% seconds!"
 wait 11s
 
-# 1. Get all players on the surface and limit the selection to 1 random person.
-@target = Take @surfacePlayers 1
+# 1. Get the living players on the surface and pick 1 random person.
+#    This skips Overwatch staff who are flying over the surface.
+@target = Take {Filter @surfacePlayers isAlive true} 1
 
 # 2. Check if anyone was actually found to avoid a runtime error.
 if {AmountOf @target} isnt 1

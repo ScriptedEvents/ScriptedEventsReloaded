@@ -1,5 +1,7 @@
 # Disabled by default: remove # from the filename to enable this script.
 # Stops direct damage between players on the same team and tells the attacker why.
+# "Team" means the game's team: with server friendly fire on, MTF can still hurt
+# Scientists and Chaos can still hurt Class-D.
 # Environmental damage and self-damage are left unchanged.
 # Requires SafeScripts: false so IsAllowed can cancel the damage in time.
 

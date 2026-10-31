@@ -2,8 +2,17 @@
 # Announces generator progress without changing generator behavior.
 # Demonstrates object references, map collections and multi-section events.
 
+# A player flipped the switch. The generator now counts down for a while
+# before it is engaged.
 !-- OnEvent ActivatedGenerator
 -- require @evPlayer *evGenerator
+
+*room = *evGenerator -> room
+Broadcast @all 6s "<color=#7ee8fa>{@evPlayer -> name}</color> started the generator in {*room -> name}."
+
+# The countdown finished: the generator is now engaged.
+!-- OnEvent GeneratorActivated
+-- require *evGenerator
 
 &generators = GetFromMap generators
 $engagedGenerators = 0
@@ -14,9 +23,10 @@ over &generators with *generator
 end
 
 *room = *evGenerator -> room
-Broadcast @all 6s "<color=#7ee8fa>{@evPlayer -> name}</color> engaged a generator in {*room -> name}. ({$engagedGenerators}/{&generators -> length})"
-Print "{@evPlayer -> name} engaged the generator in {*room -> name}."
+Broadcast @all 6s "The generator in {*room -> name} is now engaged. ({$engagedGenerators}/{&generators -> length})"
+Print "The generator in {*room -> name} is now engaged."
 
+# A player stopped a generator before it was engaged.
 !-- OnEvent DeactivatedGenerator
 -- require @evPlayer *evGenerator
 

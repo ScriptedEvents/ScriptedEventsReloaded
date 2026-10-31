@@ -2,6 +2,7 @@
 # Automatic ragdoll cleanup
 # Replaces a simple ragdoll cleaner plugin.
 # Change both occurrences of 5m to adjust the interval.
+# SCP-049 cannot revive bodies that were cleaned up.
 
 !-- OnEvent RoundStarted
 

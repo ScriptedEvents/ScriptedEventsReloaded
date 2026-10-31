@@ -1,9 +1,11 @@
 # Disabled by default: remove # from the filename to enable this script.
 # Remote-admin lookup command with safe zero/multiple-match handling.
 # Targets can be names, player IDs, user IDs, roles, teams, rooms or zones.
+# Only staff with the serexamples.whois permission can use it.
 
 !-- CustomCommand whois
 -- description "Shows basic information about one online player"
+-- neededPermission serexamples.whois
 -- arguments target
 
 @matches = ParsePlayers $target
@@ -19,4 +21,4 @@ if $count > 1
     stop
 end
 
-Reply "{@matches -> name} | Player ID: {@matches -> playerId} | Role: {@matches -> role} | Team: {@matches -> team} | HP: {Round {@matches -> health}}/{Round {@matches -> maxHealth}} | Zone: {@matches -> roomRef -> zone}"
+Reply "{@matches -> name} | Player ID: {@matches -> playerId} | Role: {@matches -> role} | Team: {@matches -> team} | HP: {Round {@matches -> health}}/{Round {@matches -> maxHealth}} | Zone: {@matches -> zone}"

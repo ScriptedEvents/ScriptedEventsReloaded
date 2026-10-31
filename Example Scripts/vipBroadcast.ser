@@ -1,5 +1,9 @@
 # Disabled by default: remove # from the filename to enable this script.
+# Adds a ".vipbroadcast" player command for the vip rank.
+# Players must put the message in quotes: .vipbroadcast "Hello everyone!"
+# The message is shown as typed, so a VIP can also use formatting tags such as <color>.
 !-- CustomCommand vipbroadcast
+-- description "Sends a message to everyone. Put the message in quotes."
 # available in the player console
 -- availableFor player
 # only players with VIP rank can use this command
@@ -8,7 +12,7 @@
 -- cooldown 2m
 # there must be 30 seconds between VIP broadcasts
 -- globalCooldown 30s
-# VIP can only send 2 broadcasts per round
+# VIP can only send 2 broadcasts per round (this resets if they reconnect)
 -- maxUses 2
 # there can be only 10 vip broadcasts per round in total
 -- globalMaxUses 10

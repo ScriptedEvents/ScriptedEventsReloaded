@@ -1,6 +1,9 @@
 # Disabled by default: remove # from the filename to enable this script.
+# Adds a "scanfacility" Remote Admin command: CASSIE announces how many players of each side are left.
+# Only staff with the serexamples.scan permission can use it.
 !-- CustomCommand scanfacility
 -- description "Scans the facility"
+-- neededPermission serexamples.scan
 -- cooldown 1m
 
 # scan beginning announcement

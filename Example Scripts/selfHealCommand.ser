@@ -14,7 +14,13 @@ if {@sender -> isAlive} is false
     stop
 end
 
-# "medic used" is stored on the player and is cleared when a new round starts.
+if {@sender -> health} >= {@sender -> maxHealth}
+    Reply "You already have full health."
+    stop
+end
+
+# "medic used" is stored on the player and is cleared when a new round starts
+# (or when the player reconnects).
 if {GetPlayerData @sender "medic used" false} is true
     Reply "You have already used your medic charge this round."
     stop

@@ -1,6 +1,11 @@
 # Disabled by default: remove # from the filename to enable this script.
+# Adds a "doorrestart" Remote Admin command: CASSIE warns everyone, the lights go out,
+# and every unlocked door closes and stays locked for 15 seconds.
+# Only staff with the serexamples.doorrestart permission can use it.
+
 !-- CustomCommand doorrestart
 -- description "Does a door restart sequence"
+-- neededPermission serexamples.doorrestart
 -- cooldown 1m
 
 # initial cassie announcement
@@ -10,10 +15,22 @@ Cassie jingle "ATTENTIONALLPERSONNEL . DOOR CONTROL CONSOLE MALFUNCTION DETECTED
 wait 1s
 wait_until {IsCassieSpeaking} is false
 
+# Remember which doors are unlocked right now. Only these doors restart,
+# so doors locked by the warhead, decontamination, SCP-079 or staff stay locked.
+&restartDoors = Coll.Create
+&allDoors = GetFromMap doors
+over &allDoors with *door
+    if {*door -> isLocked} is false
+        Coll.Insert &restartDoors *door
+    end
+end
+
 # restart effects
 DisableLights all 15s
-CloseDoor all
-LockDoor all NoPower
+over &restartDoors with *door
+    CloseDoor *door
+    LockDoor *door NoPower
+end
 
 # cassie for spooky effect
 repeat 2
@@ -23,8 +40,11 @@ end
 # duration of the restart
 wait 15s
 
-# revert to unlocked
-UnlockDoor all
+# Unlock only the doors this command locked.
+# UnlockDoor removes every lock on a door, so it is not used on the others.
+over &restartDoors with *door
+    UnlockDoor *door
+end
 
 # cassie information that restart was successful
 ClearCassie

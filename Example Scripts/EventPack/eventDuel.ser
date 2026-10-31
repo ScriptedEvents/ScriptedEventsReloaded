@@ -1,5 +1,15 @@
 # Event Pack worker. Start through the `event` command from eventManager.ser.
 
+# Puts back the server settings this event changed, then restarts the round.
+# Round lock and friendly fire are not reset by a round restart, so the event
+# must undo them itself.
+func FinishEventAndRestart
+    SetCustomInfo @all ""
+    SetFriendlyFire $serPackNormalFriendlyFire
+    SetRoundLock false
+    RestartRound
+end
+
 func PrepareDuelLoadout with @loadoutTargets $loadoutWeapon
     ClearInventory @loadoutTargets destroy
     GiveItem @loadoutTargets $loadoutWeapon
@@ -22,6 +32,11 @@ if $serPackActive is false or $serPackName isnt "Duel"
 end
 
 if {VarExists @eventParticipants} is false
+    Print "Event Pack rejected a direct run of eventDuel. Use the 'event' command."
+    stop
+end
+
+if {VarExists $serPackNormalFriendlyFire} is false
     Print "Event Pack rejected a direct run of eventDuel. Use the 'event' command."
     stop
 end
@@ -52,12 +67,16 @@ attempt
         global $serPackPhase = "Cancelled — restarting"
         Broadcast @all 5s "<color=#ff6b6b><b>DUEL CANCELLED</b></color><br>Fewer than two participants remain connected. The round will restart."
         wait 5s
-        RestartRound
+        run FinishEventAndRestart
         stop
     end
 
-    SetRole @all Spectator None
+    # Overwatch staff stay in Overwatch.
+    @everyoneElse = Except @all @overwatchPlayers
+    SetRole @everyoneElse Spectator None
     wait 500ms
+    # Remove items dropped by players who were moved to Spectator.
+    CleanupPickups
     LockDoor Lcz173 AdminCommand
 
     @queue = @eventParticipants
@@ -181,15 +200,13 @@ attempt
     end
 
     wait 9s
-    SetCustomInfo @all ""
-    RestartRound
+    run FinishEventAndRestart
 on_error with $eventError $eventErrorType
     global $serPackPhase = "Failure — restarting"
     Print "Event Pack Duel error ({$eventErrorType}): {$eventError}" Red
     Broadcast @all 7s "<color=#ff6b6b><b>DUEL STOPPED</b></color><br>A technical error occurred. The round will restart safely."
-    SetCustomInfo @all ""
     ClearEffect @all Ensnared
     SetGodMode @all false
     wait 7s
-    RestartRound
+    run FinishEventAndRestart
 end

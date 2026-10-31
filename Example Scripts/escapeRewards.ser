@@ -7,8 +7,9 @@
 
 if $evOldRole is "ClassD"
     GiveItem @evPlayer Adrenaline
-    GiveItem @evPlayer Ammo44cal 2
-    Broadcast @evPlayer 6s "<color=#ff8e00>Escape reward:</color> adrenaline and revolver ammunition."
+    # Escaped Class-D usually become Chaos with an AK, so give 7.62 ammo.
+    GiveAmmo @evPlayer Ammo762x39 60
+    Broadcast @evPlayer 6s "<color=#ff8e00>Escape reward:</color> adrenaline and spare rifle ammunition."
 elif $evOldRole is "Scientist"
     GiveItem @evPlayer Medkit
     GiveItem @evPlayer Painkillers

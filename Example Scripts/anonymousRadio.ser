@@ -1,27 +1,45 @@
 # Disabled by default: remove # from the filename to enable this script.
-# this script makes the name into "???" when talking on the radio
-# in order to anonymize the speaker
+# Shows "???" instead of a player's name while they talk on the radio,
+# so other players cannot tell who is speaking.
 
-!-- OnEvent Joined
--- require @evPlayer
+!-- OnEvent RoundStarted
 
+# A player who was talking when the last round ended may still be "???".
+over @all with @plr
+    if {@plr -> displayName} is "???"
+        SetDisplayName @plr _
+    end
+end
+
+# One loop checks every player 5 times per second.
+# SER stops it when the round ends and starts it again next round.
 forever
-    wait_until {@evPlayer -> isTransmitting} is true
+    wait 200ms
 
-    # save last display name before changing
-    $lastDisplayName = @evPlayer -> displayName
+    over @all with @plr
+        # The player may have left since this check started.
+        if {AmountOf @plr} is 0
+            continue
+        end
 
-    # anonymize the player
-    SetDisplayName @evPlayer "???" 
+        $talking = @plr -> isTransmitting
+        $hidden = HasPlayerData @plr "radio real name"
 
-    wait_until {@evPlayer -> isTransmitting} is false
+        if $talking and $hidden is false
+            # Remember the name the player had before, then hide it.
+            SetPlayerData @plr "radio real name" {@plr -> displayName}
+            SetDisplayName @plr "???"
+        elif $hidden and $talking is false
+            $realName = GetPlayerData @plr "radio real name"
+            ClearPlayerData @plr "radio real name"
 
-    # if the last display name is the exact same as the name,
-    # then reset the display name for the same effect
-    # else set the last display name back
-    if $lastDisplayName is {@evPlayer -> name}
-        SetDisplayName @evPlayer _
-    else
-        SetDisplayName @evPlayer $lastDisplayName
+            # If the saved name is the player's normal name, reset it.
+            # Otherwise put back the custom name they had before.
+            if $realName is {@plr -> name}
+                SetDisplayName @plr _
+            else
+                SetDisplayName @plr $realName
+            end
+        end
     end
 end

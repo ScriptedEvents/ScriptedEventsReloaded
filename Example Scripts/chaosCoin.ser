@@ -1,5 +1,5 @@
 # Disabled by default: remove # from the filename to enable this script.
-# this script adds a fully functioning coin with custom behaviors
+# Turns every coin flip into a random effect: a rave, a bomb, a role change and more.
 # Requires SafeScripts: false so IsAllowed can cancel a coin flip in time.
 
 !-- OnEvent FlippingCoin
@@ -48,10 +48,20 @@ end
 if $effect is 3
     *room = @evPlayer -> roomRef
 
-    # explode player if he isnt in a room
+    # explode the player if they aren't in a room
     if {*room -> isInvalid}
         Explode @evPlayer
         stop
+    end
+
+    # Remember which doors of the room are unlocked now. Only these get locked
+    # and unlocked again, so warhead or decontamination locks stay in place.
+    &raveDoors = Coll.Create
+    &roomDoors = *room -> doors
+    over &roomDoors with *door
+        if {*door -> isLocked} is false
+            Coll.Insert &raveDoors *door
+        end
     end
 
     # we are blocking the use of the coin for the player
@@ -61,7 +71,9 @@ if $effect is 3
     Broadcast @evPlayer 5s "{$baseText}Time for a rave!"
 
     CloseDoor *room
-    LockDoor *room AdminCommand
+    over &raveDoors with *door
+        LockDoor *door AdminCommand
+    end
     SetLightColor *room #000000
 
     repeat 5
@@ -74,7 +86,9 @@ if $effect is 3
     end
 
     wait .1s
-    UnlockDoor *room
+    over &raveDoors with *door
+        UnlockDoor *door
+    end
     ResetLightColor *room
 
     SetPlayerData @evPlayer "coin locked" false
@@ -130,13 +144,13 @@ end
 
 # role downgrade 
 if $effect is 6
+    # Class-D become zombies. Everyone else becomes Class-D.
+    # "None" keeps the player where they are, with the items they carry.
     $role = @evPlayer -> role
-    if $role isnt "ClassD"
-        SetRole @evPlayer ClassD None
-    elif $role isnt "Scp0492"
+    if $role is "ClassD"
         SetRole @evPlayer Scp0492
     else
-        SetRole @evPlayer Spectator
+        SetRole @evPlayer ClassD None
     end
 
     Broadcast @evPlayer 5s "{$baseText}Your role got downgraded!"
@@ -166,14 +180,15 @@ end
 
 # swap places 
 if $effect is 9
-    # cant swap places if there arent at least 2 players
-    if {AmountOf @alivePlayers} < 2
+    # Pick a random living player to swap with. SCP-079 has no body,
+    # so it cannot swap places. With nobody to swap with, the player explodes.
+    @swapCandidates = Except @alivePlayers @evPlayer @scp079Players
+    if {AmountOf @swapCandidates} is 0
         Explode @evPlayer
         stop
     end
 
-    # gets a random alive player that is not @evPlayer
-    @swapPlayer = Take {Except @alivePlayers @evPlayer} 1
+    @swapPlayer = Take @swapCandidates 1
     $swapX = @swapPlayer -> posX
     $swapY = @swapPlayer -> posY
     $swapZ = @swapPlayer -> posZ

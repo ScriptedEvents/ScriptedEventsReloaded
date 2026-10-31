@@ -1,4 +1,6 @@
 # Disabled by default: remove # from the filename to enable this script.
+# Adds two custom roles: some Class-D become LCZ Janitors and some
+# Facility Guards become Senior Guards with better gear.
 
 # system for registering custom roles
 !-- OnEvent WaitingForPlayers
@@ -37,4 +39,5 @@ GiveItem @evPlayer Medkit
 GiveItem @evPlayer GrenadeHE
 GiveItem @evPlayer Radio
 GiveItem @evPlayer ArmorCombat
-GiveItem @evPlayer Ammo9x19 3
+# ClearInventory also removed the guard's spare ammo, so give some back.
+GiveAmmo @evPlayer Ammo9x19 120

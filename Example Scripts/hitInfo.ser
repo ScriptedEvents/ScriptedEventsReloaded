@@ -1,8 +1,13 @@
 # Disabled by default: remove # from the filename to enable this script.
-# sends a simple hint when someone gets hurt
+# tells the attacker how much damage each hit did
 
 !-- OnEvent Hurt
 -- require @evPlayer @evAttacker *evDamageHandler
+
+# skip self-damage, such as your own grenade
+if {Overlapping @evPlayer @evAttacker}
+    stop
+end
 
 Hint @evAttacker 1s "Hit {@evPlayer -> name} for {Round {*evDamageHandler -> damage}} HP"
  

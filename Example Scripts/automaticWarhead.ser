@@ -12,6 +12,11 @@ if {RoundInfo isInProgress} is false
     stop
 end
 
+# Do nothing if the facility was already destroyed.
+if {WarheadInfo isDetonated}
+    stop
+end
+
 # Do not restart or interfere with a warhead that is already counting down.
 if {WarheadInfo hasStarted}
     stop

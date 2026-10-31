@@ -1,5 +1,8 @@
 # Disabled by default: remove # from the filename to enable this script.
-# utility script to automatically enable round lock
+# Stops the round from ending while only one player is online.
+# Round lock turns off again as soon as a second player joins.
+# If staff restart the round before that, round lock stays on.
+# Turn it off with the Remote Admin command: roundlock
 
 !-- OnEvent RoundStarted
 
@@ -7,6 +10,12 @@ if {AmountOf @all} isnt 1
     stop
 end
 
-Print "SER enabled round lock!"
-Broadcast @all 10s "<color=green>SER enabled round lock!"
+Print "SER turned on round lock until a second player joins."
+Broadcast @all 10s "<color=green>SER turned on round lock until a second player joins."
 SetRoundLock true
+
+# Round lock stays on in later rounds too, so turn it off again
+# as soon as a second player can play the round normally.
+wait_until {AmountOf @all} > 1
+SetRoundLock false
+Broadcast @all 10s "<color=green>A second player joined. SER turned round lock off."

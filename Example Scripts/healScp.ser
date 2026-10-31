@@ -1,21 +1,29 @@
 # Disabled by default: remove # from the filename to enable this script.
+# Adds a ".healscp" player command: a living human heals a random SCP by 5% of its max HP.
 !-- CustomCommand healscp
--- description "heals a random SCP"
+-- description "Heals a random SCP by 5% of its max HP."
 -- availableFor player
 -- requireSender
 -- cooldown 10s
 
-# dont allow SCPs to use this command
+# Only living players can heal. Without this, every spectator could heal SCPs.
+if {@sender -> isAlive} is false
+    Reply "You must be alive to heal an SCP."
+    stop
+end
+
+# don't allow SCPs to use this command
 if {@sender -> team} is "SCPs"
+    Reply "SCPs cannot use this command."
     stop
 end
 
 # get a random SCP that is not a SCP-079
 @target = Take {Except @scpPlayers @scp079Players} 1
 
-# check if the was no viable target
+# check if there was no viable target
 if {AmountOf @target} is 0
-    Reply "There is no SCP to heal"
+    Reply "There is no SCP to heal."
     stop
 end
 

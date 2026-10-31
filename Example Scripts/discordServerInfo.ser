@@ -10,7 +10,7 @@ func *GetDiscordMessage
     # variables using 'ephm' are ephemeral and will be deleted after the function ends
     ephm $title = "{ServerInfo name} status"
     ephm $content = "There are {AmountOf @all} players on the server:{Show @all name "<br> -" true}"
-    
+
     return Discord.CreateMessage _ $title _ {Embed.Create $title $content}
 end
 
@@ -27,14 +27,21 @@ attempt
     # if you wish to not, just hardcode the message id
     *msg = run *GetDiscordMessage
     $messageId = Discord.SendMessageAndWait $url *msg
-    
-    # update the message every 2 seconds
-    forever
-        wait 2s
-    
-        *msg = run *GetDiscordMessage
-        Discord.EditMessage $url $messageId *msg
-    end
 on_error with $err
     Error ($err + " Make sure that the webhook URL is correct!")
+    stop
+end
+
+# update the message every 30 seconds
+# Discord limits how often a webhook can edit messages, so do not go much faster.
+forever
+    wait 30s
+
+    # One failed update (for example Discord being busy) only skips this update.
+    attempt
+        *msg = run *GetDiscordMessage
+        Discord.EditMessage $url $messageId *msg
+    on_error with $err
+        Print "Discord status update failed, trying again later: {$err}"
+    end
 end

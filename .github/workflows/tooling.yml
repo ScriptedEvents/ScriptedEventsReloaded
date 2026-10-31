@@ -4,21 +4,35 @@ on:
   pull_request:
     paths:
       - 'Tooling/**'
+      - 'Code/Plugin/Commands/HelpSystem/SerSymbolFinder.cs'
+      - 'global.json'
       - 'VS Code Extension/**'
       - 'tools/scpsl-console-mcp/**'
       - 'website/data/ser-truth-table.json'
       - 'website/scripts/materialize-manifest.mjs'
       - 'Directory.Build.targets'
+      - 'docs/**'
+      - 'Example Scripts/**'
+      - 'language_specification.md'
+      - 'LICENSE'
+      - 'THIRD_PARTY_LICENSES.txt'
       - '.github/workflows/tooling.yml'
   push:
     branches: [main]
     paths:
       - 'Tooling/**'
+      - 'Code/Plugin/Commands/HelpSystem/SerSymbolFinder.cs'
+      - 'global.json'
       - 'VS Code Extension/**'
       - 'tools/scpsl-console-mcp/**'
       - 'website/data/ser-truth-table.json'
       - 'website/scripts/materialize-manifest.mjs'
       - 'Directory.Build.targets'
+      - 'docs/**'
+      - 'Example Scripts/**'
+      - 'language_specification.md'
+      - 'LICENSE'
+      - 'THIRD_PARTY_LICENSES.txt'
       - '.github/workflows/tooling.yml'
   workflow_dispatch:
 
@@ -59,6 +73,18 @@ jobs:
 
       - name: Verify the VS Code extension
         run: npm run verify --prefix "VS Code Extension"
+
+  symbol-finder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+          dotnet-version: '8.0.x'
+      - name: Test symbol search
+        run: dotnet test Tooling/SymbolFinder.Tests/SymbolFinder.Tests.csproj -c Release
 
   console-bridge:
     runs-on: ubuntu-latest

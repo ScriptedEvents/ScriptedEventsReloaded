@@ -5,6 +5,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # These must match the SCP:SL server release, so they are updated by hand with each game update.
+      - dependency-name: 'Northwood.LabAPI'
+      - dependency-name: 'ExMod.Exiled'
+      # Major versions change APIs that SER and its embedded copies rely on; review them by hand.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       nuget-dependencies:
         patterns: ['*']

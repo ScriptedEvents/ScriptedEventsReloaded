@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("Elektryk_Andrzej")]
 [assembly: AssemblyProduct("SER")]
-[assembly: AssemblyCopyright("Copyright © Elektryk_Andrzej 2025")]
+[assembly: AssemblyCopyright("Copyright © Elektryk_Andrzej 2025-2026")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 

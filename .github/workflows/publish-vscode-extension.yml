@@ -49,10 +49,11 @@ jobs:
           npm ci --prefix Tooling
           npm ci --prefix "VS Code Extension"
 
-      - name: Set extension version
+      - name: Require the committed extension version
         env:
           RELEASE_VERSION: ${{ inputs.version }}
-        run: npm version "$RELEASE_VERSION" --prefix "VS Code Extension" --no-git-tag-version --ignore-scripts --allow-same-version
+        run: |
+          node -e 'const fs = require("node:fs"); const p = JSON.parse(fs.readFileSync("VS Code Extension/package.json")); const lock = JSON.parse(fs.readFileSync("VS Code Extension/package-lock.json")); if (p.version !== process.env.RELEASE_VERSION || lock.version !== p.version || lock.packages[""].version !== p.version) { throw new Error("Commit the requested version in package.json and package-lock.json before publishing."); }'
 
       - name: Build and test extension
         run: |

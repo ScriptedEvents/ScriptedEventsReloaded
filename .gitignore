@@ -38,6 +38,8 @@ coverage/
 /website/static/llms.txt
 /website/static/llms-full.txt
 /website/static/data/
+/website/static/LICENSE
+/website/static/THIRD_PARTY_LICENSES.txt
 /website/.docusaurus/
 /website/.site-docs/
 /website/build/

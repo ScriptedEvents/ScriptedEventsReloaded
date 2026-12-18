@@ -16,7 +16,6 @@
   --warning: #f3c96a;
   --success: #68d59d;
   --toolbar-height: 66px;
-  --path-height: 38px;
 }
 
 * {
@@ -195,31 +194,6 @@ button:disabled {
   text-transform: none;
 }
 
-.learning-path {
-  min-height: var(--path-height);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--border);
-  background: #151820;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.learning-path b {
-  width: 20px;
-  height: 20px;
-  display: inline-grid;
-  place-items: center;
-  margin-right: 4px;
-  border-radius: 999px;
-  background: #302b59;
-  color: #dcd8ff;
-}
-
 .app-shell {
   min-height: 0;
   flex: 1;
@@ -231,12 +205,164 @@ button:disabled {
   min-width: 0;
   min-height: 0;
   position: relative;
+  overflow: hidden;
   border-right: 1px solid var(--border);
 }
 
 #blocklyDiv {
   width: 100%;
   height: 100%;
+}
+
+.status-widget {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.status-trigger {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border-color: var(--border-strong);
+  background: rgb(25 28 35 / 92%);
+  color: var(--muted);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 38%);
+  backdrop-filter: blur(6px);
+  transition: transform 120ms ease, border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.status-trigger:hover:not(:disabled) {
+  transform: scale(1.04);
+  background: #222630;
+}
+
+.status-widget[data-state="valid"] .status-trigger {
+  border-color: rgb(104 213 157 / 65%);
+  background: rgb(23 60 43 / 92%);
+  color: var(--success);
+}
+
+.status-widget[data-state="warning"] .status-trigger {
+  border-color: rgb(243 201 106 / 65%);
+  background: rgb(71 55 25 / 92%);
+  color: var(--warning);
+}
+
+.status-widget[data-state="error"] .status-trigger {
+  border-color: rgb(255 124 135 / 70%);
+  background: rgb(74 34 40 / 92%);
+  color: var(--danger);
+}
+
+.status-icon {
+  display: none;
+  width: 24px;
+  height: 24px;
+}
+
+.status-widget[data-state="valid"] .status-icon-valid,
+.status-widget[data-state="warning"] .status-icon-warning,
+.status-widget[data-state="error"] .status-icon-error,
+.status-widget[data-state=""] .status-icon-idle {
+  display: block;
+}
+
+.status-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 2px solid var(--background);
+  background: var(--danger);
+  color: #16181f;
+  font-size: 10px;
+  font-weight: 850;
+  line-height: 1;
+}
+
+.status-widget[data-state="warning"] .status-count {
+  background: var(--warning);
+}
+
+.status-count[hidden] {
+  display: none;
+}
+
+.status-popover {
+  position: relative;
+  margin-top: 8px;
+  width: min(340px, calc(100vw - 40px));
+  max-height: min(320px, calc(100vh - 180px));
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: rgb(25 28 35 / 96%);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 50%);
+  backdrop-filter: blur(8px);
+}
+
+/* Invisible hover bridge so moving from the icon to the popover stays open. */
+.status-popover::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  right: 0;
+  left: 0;
+  height: 10px;
+}
+
+.status-popover[hidden] {
+  display: none;
+}
+
+.block-tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  width: min(320px, calc(100% - 24px));
+  padding: 14px 16px;
+  pointer-events: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 100% 0, rgb(139 124 246 / 16%), transparent 52%),
+    rgb(30 34 43 / 96%);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 52%);
+  backdrop-filter: blur(6px);
+}
+
+.block-tooltip[hidden] {
+  display: none;
+}
+
+.block-tooltip h2 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.block-tooltip > p:not(.eyebrow) {
+  margin: 8px 0 0;
+  color: #d5d9e3;
+  font-size: 12.5px;
+  line-height: 1.46;
 }
 
 .empty-workspace-button {
@@ -255,30 +381,21 @@ button:disabled {
   display: none;
 }
 
-/* On short screens the sidebar scrolls instead of squeezing Script check
-   out of view. Script check always keeps room for at least two problems. */
 #sidebar {
   min-width: 0;
   min-height: 0;
-  display: grid;
-  grid-template-rows: auto minmax(140px, 1fr) minmax(96px, auto) auto;
-  overflow-x: hidden;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--panel);
 }
 
-.lesson-panel,
-.output-panel,
-.diagnostics-panel,
-.deployment-panel {
+.output-panel {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   padding: 16px;
-}
-
-.lesson-panel {
-  border-bottom: 1px solid var(--border);
-  background:
-    radial-gradient(circle at 100% 0, rgb(139 124 246 / 14%), transparent 46%),
-    var(--panel-soft);
 }
 
 .eyebrow {
@@ -290,34 +407,19 @@ button:disabled {
   text-transform: uppercase;
 }
 
-.lesson-panel h2,
 .section-heading h2 {
   margin: 0;
   font-size: 16px;
   letter-spacing: -0.01em;
 }
 
-.lesson-panel > p:not(.eyebrow) {
-  margin: 9px 0 0;
-  color: #d5d9e3;
-  font-size: 13px;
-  line-height: 1.48;
-}
-
 .lesson-tip {
-  padding: 9px 10px;
+  padding: 8px 10px;
   border-left: 3px solid var(--accent);
   border-radius: 0 6px 6px 0;
-  background: rgb(139 124 246 / 9%);
+  background: rgb(139 124 246 / 10%);
   color: var(--muted) !important;
-  font-size: 12px !important;
-}
-
-.output-panel {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding-bottom: 0;
+  font-size: 11.5px !important;
 }
 
 .section-heading {
@@ -342,67 +444,12 @@ button:disabled {
   padding: 13px;
   resize: none;
   border: 1px solid #2d323e;
-  border-radius: 9px 9px 0 0;
+  border-radius: 9px;
   outline: 0;
   background: #101217;
   color: #e8eaf0;
   font: 12px/1.55 "Cascadia Code", Consolas, monospace;
   tab-size: 4;
-}
-
-.diagnostics-panel {
-  max-height: 195px;
-  overflow: auto;
-  border-top: 1px solid var(--border);
-  background: #171a21;
-}
-
-.deployment-panel {
-  border-top: 1px solid var(--border);
-  background: var(--panel-soft);
-}
-
-.deployment-panel summary {
-  display: grid;
-  cursor: pointer;
-  list-style: none;
-}
-
-.deployment-panel summary::-webkit-details-marker {
-  display: none;
-}
-
-.deployment-panel .summary-title {
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.deployment-panel .summary-title::after {
-  content: " ▸";
-  color: var(--muted);
-}
-
-.deployment-panel[open] .summary-title::after {
-  content: " ▾";
-}
-
-.deployment-panel ol {
-  margin: 9px 0;
-  padding-left: 20px;
-  color: #d5d9e3;
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.deployment-panel p:last-child {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.deployment-panel code {
-  color: #c8c0ff;
 }
 
 #statusBadge {
@@ -664,15 +711,8 @@ dialog::backdrop {
 }
 
 @media (max-height: 720px) {
-  .lesson-panel,
-  .output-panel,
-  .diagnostics-panel,
-  .deployment-panel {
+  .output-panel {
     padding: 12px 16px;
-  }
-
-  .diagnostics-panel {
-    max-height: none;
   }
 }
 
@@ -687,11 +727,6 @@ dialog::backdrop {
 
   .app-shell {
     grid-template-columns: minmax(0, 1fr) 320px;
-  }
-
-  .learning-path {
-    justify-content: flex-start;
-    overflow: auto;
   }
 }
 
@@ -710,10 +745,6 @@ dialog::backdrop {
     position: sticky;
     top: 0;
     z-index: 20;
-    flex-shrink: 0;
-  }
-
-  .learning-path {
     flex-shrink: 0;
   }
 
@@ -737,7 +768,7 @@ dialog::backdrop {
   }
 
   #sidebar {
-    min-height: 600px;
+    min-height: 360px;
   }
 
   .recipe-grid {

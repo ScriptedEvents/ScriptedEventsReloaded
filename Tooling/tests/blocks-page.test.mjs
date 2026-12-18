@@ -151,6 +151,46 @@ test("writes typed messages so players see them exactly", async () => {
   page.close();
 });
 
+test("shows script status as a corner badge and block help on hover", async () => {
+  const page = openPage();
+  await wait(30);
+  assert.equal(page.document.querySelector(".learning-path"), null);
+  assert.equal(page.document.getElementById("tryItPanel"), null);
+
+  await pickIdea(page, "welcome");
+  const widget = page.document.getElementById("statusWidget");
+  const trigger = page.document.getElementById("statusTrigger");
+  const popover = page.document.getElementById("statusPopover");
+  assert.equal(widget.dataset.state, "valid");
+  assert.equal(popover.hidden, true);
+
+  trigger.click();
+  assert.equal(popover.hidden, false);
+  trigger.click();
+  assert.equal(popover.hidden, true);
+
+  const tooltip = page.document.getElementById("blockTooltip");
+  assert.equal(tooltip.hidden, true);
+
+  const broadcast = page.window.Blockly.getMainWorkspace().getAllBlocks(false)
+    .find(block => block.type === "ser_broadcast");
+  const blockRoot = broadcast.getSvgRoot();
+  const moveEvent = new page.window.MouseEvent("pointermove", {
+    bubbles: true,
+    clientX: 120,
+    clientY: 140,
+    buttons: 0
+  });
+  blockRoot.dispatchEvent(moveEvent);
+  await wait(240);
+  assert.equal(tooltip.hidden, false);
+  assert.equal(page.document.getElementById("lessonTitle").textContent, "Show a large message");
+
+  page.document.getElementById("blocklyDiv").dispatchEvent(new page.window.MouseEvent("pointerleave"));
+  assert.equal(tooltip.hidden, true);
+  page.close();
+});
+
 test("the single-file editor carries its own icons", async () => {
   const page = openPage();
   await wait(30);

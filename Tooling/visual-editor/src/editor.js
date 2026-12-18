@@ -919,10 +919,18 @@
   });
   inlineMediaInStyles();
   inlineMediaIn(document.body);
+  // Use our own richer hover card instead of Blockly's plain tooltip box.
+  Blockly.Tooltip?.block?.();
 
   const elements = {
+    main: document.getElementById("main"),
+    blocklyDiv: document.getElementById("blocklyDiv"),
     codeOutput: document.getElementById("codeOutput"),
     diagnostics: document.getElementById("diagnostics"),
+    statusWidget: document.getElementById("statusWidget"),
+    statusTrigger: document.getElementById("statusTrigger"),
+    statusCount: document.getElementById("statusCount"),
+    statusPopover: document.getElementById("statusPopover"),
     statusBadge: document.getElementById("statusBadge"),
     copy: document.getElementById("copyBtn"),
     download: document.getElementById("downloadBtn"),
@@ -933,16 +941,55 @@
     recipeGrid: document.getElementById("recipeGrid"),
     restorePrevious: document.getElementById("restorePreviousBtn"),
     downloadBroken: document.getElementById("downloadBrokenBtn"),
+    blockTooltip: document.getElementById("blockTooltip"),
     lessonTitle: document.getElementById("lessonTitle"),
     lessonText: document.getElementById("lessonText"),
     lessonTip: document.getElementById("lessonTip"),
     emptyButton: document.getElementById("emptyWorkspaceButton"),
-    tryItPanel: document.getElementById("tryItPanel"),
-    tryItSteps: document.getElementById("tryItSteps"),
     toast: document.getElementById("toast"),
     toastText: document.getElementById("toastText"),
     toastAction: document.getElementById("toastAction")
   };
+
+  let statusPinned = false;
+  let statusHovered = false;
+
+  function syncStatusPopover() {
+    const open = statusPinned || statusHovered;
+    elements.statusPopover.hidden = !open;
+    elements.statusTrigger.setAttribute("aria-expanded", String(open));
+  }
+
+  elements.statusTrigger.addEventListener("click", event => {
+    event.stopPropagation();
+    statusPinned = !statusPinned;
+    syncStatusPopover();
+  });
+
+  elements.statusWidget.addEventListener("pointerenter", () => {
+    statusHovered = true;
+    syncStatusPopover();
+  });
+
+  elements.statusWidget.addEventListener("pointerleave", () => {
+    statusHovered = false;
+    syncStatusPopover();
+  });
+
+  document.addEventListener("pointerdown", event => {
+    if (!statusPinned || elements.statusWidget.contains(event.target)) return;
+    statusPinned = false;
+    syncStatusPopover();
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if (statusPinned) {
+      statusPinned = false;
+      syncStatusPopover();
+    }
+    hideLesson();
+  });
 
   let autosaveTimer = null;
   let toastTimer = null;
@@ -1500,20 +1547,28 @@
     if (!block) return;
     workspace.centerOnBlock?.(blockId);
     block.select?.();
-    showLesson(block);
+    statusPinned = false;
+    statusHovered = false;
+    syncStatusPopover();
   }
 
   function renderDiagnostics(diagnostics, hasCode) {
     elements.diagnostics.replaceChildren();
     const errors = diagnostics.filter(item => item.severity === "error");
     const warnings = diagnostics.filter(item => item.severity === "warning");
-    const visibleDiagnostics = diagnostics.length === 0 && hasCode
-      ? [{
-          severity: "success",
-          code: "ready",
-          message: "Everything is connected. This script is ready to download."
-        }]
-      : diagnostics;
+    const visibleDiagnostics = diagnostics.length > 0
+      ? diagnostics
+      : hasCode
+        ? [{
+            severity: "success",
+            code: "ready",
+            message: "Everything is connected. This script is ready to download."
+          }]
+        : [{
+            severity: "info",
+            code: "empty",
+            message: "Choose an idea or drag in a purple “When” block to begin."
+          }];
 
     for (const diagnostic of visibleDiagnostics) {
       const item = document.createElement("li");
@@ -1547,19 +1602,29 @@
     elements.downloadHint.textContent = hasCode ? blockedReason : "";
     elements.downloadHint.hidden = !hasCode || !blockedReason;
 
+    let state = "";
+    let label = "Start here";
+    let count = 0;
     if (errors.length > 0) {
-      elements.statusBadge.dataset.state = "error";
-      elements.statusBadge.textContent = `${errors.length} to fix`;
+      state = "error";
+      label = `${errors.length} to fix`;
+      count = errors.length;
     } else if (warnings.length > 0) {
-      elements.statusBadge.dataset.state = "warning";
-      elements.statusBadge.textContent = `${warnings.length} tip${warnings.length === 1 ? "" : "s"}`;
+      state = "warning";
+      label = `${warnings.length} tip${warnings.length === 1 ? "" : "s"}`;
+      count = warnings.length;
     } else if (hasCode) {
-      elements.statusBadge.dataset.state = "valid";
-      elements.statusBadge.textContent = "Ready";
-    } else {
-      elements.statusBadge.dataset.state = "";
-      elements.statusBadge.textContent = "Start here";
+      state = "valid";
+      label = "Ready";
     }
+
+    elements.statusWidget.dataset.state = state;
+    elements.statusBadge.dataset.state = state;
+    elements.statusBadge.textContent = label;
+    elements.statusTrigger.title = `Script check: ${label}`;
+    elements.statusTrigger.setAttribute("aria-label", `Script check: ${label}`);
+    elements.statusCount.hidden = count === 0;
+    elements.statusCount.textContent = count > 0 ? String(count) : "";
   }
 
   function commandUseText(block) {
@@ -1717,23 +1782,69 @@
     }
   };
 
-  function showLesson(block) {
-    if (!block) {
-      const hasBlocks = workspace.getAllBlocks(false).length > 0;
-      elements.lessonTitle.textContent = hasBlocks
-        ? "Choose a block to learn what it does"
-        : "Start with a “When” block";
-      elements.lessonText.textContent = hasBlocks
-        ? "Click any block in the workspace and its plain-language meaning will appear here."
-        : "Every script needs a starting point: an event, a player command, or a manual run.";
-      elements.lessonTip.textContent = hasBlocks
-        ? "The panel below shows the real SER code your blocks create."
-        : "Choose an idea for a complete example you can change.";
+  let hoveredBlockId = null;
+  let lessonHoverTimer = null;
+
+  function hideLesson() {
+    clearTimeout(lessonHoverTimer);
+    lessonHoverTimer = null;
+    hoveredBlockId = null;
+    elements.blockTooltip.hidden = true;
+  }
+
+  function findBlockAtTarget(target) {
+    let node = target;
+    while (node && node !== elements.blocklyDiv) {
+      const id = node.getAttribute?.("data-id");
+      if (id) {
+        const block = workspace.getBlockById(id) ||
+          workspace.getFlyout?.()?.getWorkspace?.()?.getBlockById(id);
+        if (block && LESSONS[block.type]) return block;
+      }
+      node = node.parentElement || node.parentNode;
+    }
+    return null;
+  }
+
+  function positionBlockTooltip(pointer, block) {
+    const mainRect = elements.main.getBoundingClientRect();
+    const padding = 14;
+    const tipWidth = elements.blockTooltip.offsetWidth || 320;
+    const tipHeight = elements.blockTooltip.offsetHeight || 150;
+
+    let anchorX = pointer?.clientX;
+    let anchorY = pointer?.clientY;
+    if (typeof anchorX !== "number" || typeof anchorY !== "number") {
+      const blockRect = block?.getSvgRoot?.()?.getBoundingClientRect?.();
+      anchorX = blockRect ? blockRect.right : mainRect.left + padding;
+      anchorY = blockRect ? blockRect.top : mainRect.top + padding;
+    }
+
+    let left = anchorX - mainRect.left + 18;
+    let top = anchorY - mainRect.top + 16;
+
+    if (left + tipWidth + padding > mainRect.width) {
+      left = anchorX - mainRect.left - tipWidth - 18;
+    }
+    if (top + tipHeight + padding > mainRect.height) {
+      top = anchorY - mainRect.top - tipHeight - 16;
+    }
+
+    left = Math.max(padding, Math.min(left, Math.max(padding, mainRect.width - tipWidth - padding)));
+    top = Math.max(padding, Math.min(top, Math.max(padding, mainRect.height - tipHeight - padding)));
+
+    elements.blockTooltip.style.left = `${Math.round(left)}px`;
+    elements.blockTooltip.style.top = `${Math.round(top)}px`;
+  }
+
+  function showLesson(block, pointer = null) {
+    const lesson = block ? LESSONS[block.type] : null;
+    if (!lesson) {
+      hideLesson();
       return;
     }
 
-    const lesson = LESSONS[block.type];
-    if (!lesson) return;
+    hoveredBlockId = block.id;
     elements.lessonTitle.textContent = typeof lesson.title === "function"
       ? lesson.title(block)
       : lesson.title;
@@ -1743,69 +1854,46 @@
     elements.lessonTip.textContent = typeof lesson.tip === "function"
       ? lesson.tip(block)
       : lesson.tip;
+    elements.blockTooltip.hidden = false;
+    positionBlockTooltip(pointer, block);
   }
 
-  // Writes one "Try it" step. Strings are plain text and [text] arrays are
-  // shown as code.
-  function tryItStep(...parts) {
-    const item = document.createElement("li");
-    for (const part of parts) {
-      if (Array.isArray(part)) {
-        const code = document.createElement("code");
-        code.textContent = part[0];
-        item.appendChild(code);
-      } else {
-        item.appendChild(document.createTextNode(part));
+  elements.blocklyDiv.addEventListener("pointermove", event => {
+    if (event.buttons !== 0 || workspace.isDragging?.() ||
+        Blockly.WidgetDiv?.isVisible?.() || Blockly.DropDownDiv?.isVisible?.()) {
+      hideLesson();
+      return;
+    }
+
+    const block = findBlockAtTarget(event.target);
+    if (!block) {
+      hideLesson();
+      return;
+    }
+
+    const pointer = { clientX: event.clientX, clientY: event.clientY };
+    if (hoveredBlockId === block.id && !elements.blockTooltip.hidden) {
+      return;
+    }
+
+    clearTimeout(lessonHoverTimer);
+    if (!elements.blockTooltip.hidden) {
+      showLesson(block, pointer);
+      return;
+    }
+
+    lessonHoverTimer = setTimeout(() => {
+      lessonHoverTimer = null;
+      if (workspace.isDragging?.() || Blockly.WidgetDiv?.isVisible?.() || Blockly.DropDownDiv?.isVisible?.()) {
+        return;
       }
-    }
-    return item;
-  }
+      showLesson(block, pointer);
+    }, 180);
+  });
 
-  function renderTryItSteps() {
-    const filename = safeFilename(elements.scriptName.value, "ser");
-    const scriptName = filename.replace(/\.ser$/, "");
-    const entries = workspace.getTopBlocks(true).filter(block => ENTRY_TYPES.has(block.type));
-    const steps = [
-      tryItStep("Put ", [filename], " in the SER script folder. Run ", ["serhelp start"],
-        " on the server to see where that is."),
-      tryItStep("If your host doesn't accept ", [".ser"], " files, rename it to ", [`${scriptName}.txt`], ".")
-    ];
-
-    const seen = new Set();
-    for (const entry of entries) {
-      let step = null;
-      if (entry.type === "ser_when_event") {
-        const label = EVENT_LABELS[entry.getFieldValue("EVENT")];
-        if (seen.has(`event:${label}`)) continue;
-        seen.add(`event:${label}`);
-        step = tryItStep("Run ", ["serreload"], `. Then wait until ${label}.`);
-      } else if (entry.type === "ser_when_command") {
-        const command = entry.getFieldValue("COMMAND").trim() || "heal";
-        const audience = entry.getFieldValue("AUDIENCE");
-        if (seen.has(`command:${command}:${audience}`)) continue;
-        seen.add(`command:${command}:${audience}`);
-        step = audience === "remoteAdmin"
-          ? tryItStep("Run ", ["serreload"], ". Then type ", [command], " in the Remote Admin console.")
-          : audience === "server"
-            ? tryItStep("Run ", ["serreload"], ". Then type ", [command], " in the server console.")
-            : tryItStep("Run ", ["serreload"], ". Then type ", [`.${command}`],
-              " in your game console. Open it with the ~ key.");
-      } else if (!seen.has("manual")) {
-        seen.add("manual");
-        step = tryItStep("Run ", [`serrun ${scriptName}`], " to start it.");
-      }
-      if (step) steps.push(step);
-    }
-    if (entries.length === 0) {
-      steps.push(tryItStep("Add a purple “When” block first. The next step depends on how the script starts."));
-    }
-
-    steps.push(
-      tryItStep("After changing the file, run ", ["serreload"], " again."),
-      tryItStep("If nothing happens, run ", ["serstatus"], " to see what went wrong.")
-    );
-    elements.tryItSteps.replaceChildren(...steps);
-  }
+  elements.blocklyDiv.addEventListener("pointerleave", hideLesson);
+  elements.blocklyDiv.addEventListener("pointerdown", hideLesson);
+  elements.blocklyDiv.addEventListener("wheel", hideLesson, { passive: true });
 
   function updateEditor() {
     let generatedCode = "";
@@ -1825,7 +1913,6 @@
       "# Choose an idea or drag in a purple “When” block to begin.";
     const diagnostics = workspaceDiagnostics(generatedCode);
     renderDiagnostics(diagnostics, Boolean(generatedCode.trim()));
-    renderTryItSteps();
     elements.emptyButton.hidden = workspace.getAllBlocks(false).length > 0;
   }
 
@@ -2134,20 +2221,24 @@
     const filename = safeFilename(elements.scriptName.value, "ser");
     const saved = await downloadText(filename, elements.codeOutput.value, "text/plain;charset=utf-8");
     if (!saved) return;
-    elements.tryItPanel.open = true;
+    const isManualScript = workspace.getAllBlocks(false)
+      .every(block => !ENTRY_TYPES.has(block.type) || block.type === "ser_when_manual");
+    const action = editorHost ? "Saved" : "Downloaded";
     showToast(
-      `${editorHost ? "Saved" : "Downloaded"} ${filename}. Follow “Try it on your server” to run it.`,
+      isManualScript
+        ? `${action} ${filename}. Put it in your SER script folder, then run serrun ${filename.replace(/\.ser$/, "")}.`
+        : `${action} ${filename}. Put it in your SER script folder, then run serreload.`,
       { duration: 7000 }
     );
   });
 
   if (editorHost) elements.download.textContent = "Save .ser";
 
-  elements.scriptName.addEventListener("input", event => {
-    scheduleAutosave(event);
-    renderTryItSteps();
+  elements.scriptName.addEventListener("input", scheduleAutosave);
+  window.addEventListener("resize", () => {
+    Blockly.svgResize(workspace);
+    hideLesson();
   });
-  window.addEventListener("resize", () => Blockly.svgResize(workspace));
 
   // Two browser tabs share one saved copy, and the tab changed last wins.
   let warnedAboutOtherTab = false;
@@ -2163,11 +2254,12 @@
   workspace.addChangeListener(event => {
     updateEditor();
     scheduleAutosave(event);
-    if (event.type === Blockly.Events.SELECTED) {
-      showLesson(event.newElementId ? workspace.getBlockById(event.newElementId) : null);
-    } else if (!event.isUiEvent) {
-      const selected = Blockly.getSelected?.();
-      if (selected) showLesson(selected);
+    if (event.type === Blockly.Events.BLOCK_DRAG || event.type === Blockly.Events.BLOCK_DELETE) {
+      hideLesson();
+    } else if (!event.isUiEvent && hoveredBlockId && !elements.blockTooltip.hidden) {
+      const hovered = workspace.getBlockById(hoveredBlockId);
+      if (hovered) showLesson(hovered);
+      else hideLesson();
     }
   });
 

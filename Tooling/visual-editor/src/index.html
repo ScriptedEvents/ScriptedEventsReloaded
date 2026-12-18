@@ -34,33 +34,65 @@
     <button id="downloadBtn" class="primary-button" type="button" aria-describedby="downloadHint">Download .ser</button>
   </header>
 
-  <div class="learning-path" aria-label="Three steps to make an SER script">
-    <span><b>1</b> Choose when it runs</span>
-    <span aria-hidden="true">→</span>
-    <span><b>2</b> Add what should happen</span>
-    <span aria-hidden="true">→</span>
-    <span><b>3</b> Download and try it</span>
-  </div>
-
   <div class="app-shell">
     <main id="main" aria-label="Block workspace">
       <div id="blocklyDiv"></div>
+
+      <div id="statusWidget" class="status-widget" data-state="">
+        <button
+          id="statusTrigger"
+          class="status-trigger"
+          type="button"
+          aria-expanded="false"
+          aria-controls="statusPopover"
+          aria-label="Script check: Waiting"
+          title="Script check"
+        >
+          <svg class="status-icon status-icon-valid" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M8 12.5l2.7 2.7 5.3-5.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <svg class="status-icon status-icon-warning" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M12 7.5v5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+            <circle cx="12" cy="16.5" r="1.25" fill="currentColor" />
+          </svg>
+          <svg class="status-icon status-icon-error" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M9 9l6 6M15 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+          <svg class="status-icon status-icon-idle" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3" />
+            <circle cx="12" cy="12" r="2" fill="currentColor" />
+          </svg>
+          <span id="statusCount" class="status-count" hidden></span>
+        </button>
+
+        <section id="statusPopover" class="status-popover" aria-label="Script check" hidden>
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Before you try it</p>
+              <h2>Script check</h2>
+            </div>
+            <span id="statusBadge" aria-live="polite">Waiting</span>
+          </div>
+          <ol id="diagnostics"></ol>
+        </section>
+      </div>
+
+      <aside id="blockTooltip" class="block-tooltip" role="tooltip" aria-live="polite" hidden>
+        <p class="eyebrow">What this block means</p>
+        <h2 id="lessonTitle"></h2>
+        <p id="lessonText"></p>
+        <p id="lessonTip" class="lesson-tip"></p>
+      </aside>
+
       <button id="emptyWorkspaceButton" class="empty-workspace-button" type="button">
         Not sure where to start? Choose an idea
       </button>
     </main>
 
-    <aside id="sidebar" aria-label="Learning guide and generated SER script">
-      <section class="lesson-panel" aria-live="polite">
-        <p class="eyebrow">What this block means</p>
-        <h2 id="lessonTitle">Start with a “When” block</h2>
-        <p id="lessonText">
-          Every script needs a starting point. Choose an event, a player command,
-          or a script you run manually.
-        </p>
-        <p id="lessonTip" class="lesson-tip">Pick a block to see a simple explanation here.</p>
-      </section>
-
+    <aside id="sidebar" aria-label="Generated SER script">
       <section class="output-panel" aria-label="Generated SER script">
         <div class="section-heading">
           <div>
@@ -71,30 +103,6 @@
         </div>
         <textarea id="codeOutput" readonly spellcheck="false" aria-label="Generated SER code"></textarea>
       </section>
-
-      <section class="diagnostics-panel" aria-label="Script checks">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">Before you try it</p>
-            <h2>Script check</h2>
-          </div>
-          <span id="statusBadge" aria-live="polite">Waiting</span>
-        </div>
-        <ol id="diagnostics"></ol>
-      </section>
-
-      <details id="tryItPanel" class="deployment-panel">
-        <summary>
-          <span class="eyebrow">After download</span>
-          <span class="summary-title">Try it on your server</span>
-        </summary>
-        <ol id="tryItSteps">
-          <li>Put the file in the SER script folder shown by <code>serhelp start</code>.</li>
-          <li>Run <code>serreload</code>, then make the event happen or type the command.</li>
-          <li>If nothing happens, run <code>serstatus</code>.</li>
-        </ol>
-        <p>Blocks teaches common tasks. To use every SER feature, write the script as text, for example with the SER extension for VS Code.</p>
-      </details>
     </aside>
   </div>
 

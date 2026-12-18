@@ -12,13 +12,6 @@ export default function BlocksEditor() {
       noFooter
     >
       <main className={styles.page}>
-        <div className={styles.bar}>
-          <div>
-            <strong>SER Blocks</strong>
-            <span>Runs entirely in your browser</span>
-          </div>
-          <a href={editorUrl} target="_blank" rel="noreferrer">Open full screen</a>
-        </div>
         <iframe
           className={styles.frame}
           src={editorUrl}

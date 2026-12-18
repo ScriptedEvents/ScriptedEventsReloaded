@@ -158,6 +158,10 @@ test("the single-file editor carries its own icons", async () => {
     .map(image => image.getAttribute("href") || image.getAttribute("xlink:href"));
   assert.ok(images.length > 0);
   for (const href of images) assert.match(href, /^data:image\//);
+  const commonStyle = page.document.getElementById("blockly-common-style");
+  assert.ok(commonStyle, "Blockly injected its common stylesheet");
+  assert.equal(commonStyle.textContent.includes("ser-inline-media/"), false);
+  assert.match(commonStyle.textContent, /data:image\/svg\+xml;base64,/);
   page.close();
 });
 

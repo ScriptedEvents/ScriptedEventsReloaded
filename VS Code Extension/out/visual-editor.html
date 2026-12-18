@@ -31812,14 +31812,55 @@ const SER_TRUTH_TABLE = {
     }
   }
 
+  function inlineMediaInText(text) {
+    if (!inlineMedia || typeof text !== "string" || !text.includes(MEDIA_PATH)) return text;
+    return text.replace(
+      /ser-inline-media\/([A-Za-z0-9._-]+)/g,
+      (match, name) => inlineMedia[name] || match
+    );
+  }
+
+  function inlineMediaInStyle(style) {
+    if (!inlineMedia || !style || style.tagName?.toLowerCase() !== "style") return;
+    const replaced = inlineMediaInText(style.textContent);
+    if (replaced !== style.textContent) style.textContent = replaced;
+  }
+
   function inlineMediaInStyles() {
     if (!inlineMedia) return;
     for (const style of document.querySelectorAll("style")) {
-      if (!style.textContent.includes(MEDIA_PATH)) continue;
-      style.textContent = style.textContent.replace(
-        /ser-inline-media\/([A-Za-z0-9._-]+)/g,
-        (match, name) => inlineMedia[name] || match
-      );
+      inlineMediaInStyle(style);
+    }
+  }
+
+  // Rewrite Blockly's media paths before icons or styles enter the document so
+  // the standalone page never requests missing ser-inline-media/ files.
+  if (inlineMedia && typeof Element === "function") {
+    const originalSetAttribute = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function setAttributeWithInlineMedia(name, value) {
+      if (name === "href" || name === "xlink:href") {
+        value = useInlineMedia(value) || value;
+      }
+      return originalSetAttribute.call(this, name, value);
+    };
+
+    const originalSetAttributeNS = Element.prototype.setAttributeNS;
+    Element.prototype.setAttributeNS = function setAttributeNSWithInlineMedia(namespace, name, value) {
+      if (name === "href" || name === "xlink:href") {
+        value = useInlineMedia(value) || value;
+      }
+      return originalSetAttributeNS.call(this, namespace, name, value);
+    };
+  }
+
+  if (inlineMedia && document.head) {
+    for (const method of ["prepend", "append", "appendChild", "insertBefore"]) {
+      const original = document.head[method];
+      if (typeof original !== "function") continue;
+      document.head[method] = function insertStyleWithInlineMedia(...args) {
+        for (const node of args) inlineMediaInStyle(node);
+        return original.apply(this, args);
+      };
     }
   }
 

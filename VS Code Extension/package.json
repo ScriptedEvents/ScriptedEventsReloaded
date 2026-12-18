@@ -41,9 +41,9 @@
     "package": "vsce package"
   },
   "devDependencies": {
-    "@types/vscode": "1.105.0",
-    "@vscode/vsce": "3.9.3-11",
-    "typescript": "5.9.3"
+    "@types/vscode": "1.150.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "7.0.2"
   },
   "overrides": {
     "@vscode/vsce": {
